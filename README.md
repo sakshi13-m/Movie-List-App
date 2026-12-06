@@ -1,10 +1,8 @@
 # MovieFlix
 
-A responsive movie browser built with React, TypeScript, and SCSS. It uses [The Movie Database (TMDB)](https://www.themoviedb.org/) to show popular movies by release year.
+[Open the GitHub Pages demo](https://sakshi13-m.github.io/Movie-List-App/)
 
-- Browse backward or forward through release years by scrolling.
-- Filter the results by genre.
-- Browse on desktop, tablet, or mobile.
+A responsive React, TypeScript, and SCSS demo for browsing movies by release year and filtering by genre. The public preview uses a small, bundled sample catalogue (2012–2014), so it works without a backend, sign-in, or API key. It does not display live TMDB data.
 
 ## Run locally
 
@@ -13,4 +11,4 @@ npm ci
 npm start
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+Open [http://localhost:3000](http://localhost:3000). Run `npm test` for the demo's interaction tests.

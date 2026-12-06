@@ -1,14 +1,7 @@
-.list-div {
-  padding-top: 16px;
-
-  .year-div {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
-
-    h2 {
-      width: 100%;
-      margin: 20px 0 4px;
-    }
-  }
+.year-div {
+  margin-top: 1.25rem;
+  .year-heading { display: flex; align-items: baseline; gap: .75rem; border-bottom: 1px solid #4e4261; margin-bottom: .75rem; padding-bottom: .4rem; }
+  h2 { margin: 0; font: 700 2.2rem/1.1 Georgia, serif; }
+  .year-heading span { color: #d4c7e2; font-size: .86rem; }
 }
+.film-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15.5rem), 1fr)); gap: .8rem; }

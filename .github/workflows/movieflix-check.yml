@@ -1,0 +1,28 @@
+name: MovieFlix pull request check
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm test -- --watchAll=false --runInBand
+        env:
+          CI: 'true'
+      - run: npm run build
+        env:
+          CI: 'false'
+          PUBLIC_URL: /Movie-List-App
+      - name: Check GitHub Pages asset prefix
+        run: grep -Fq '/Movie-List-App/static/js/' build/index.html

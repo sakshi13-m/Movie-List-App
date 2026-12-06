@@ -1,6 +1,9 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import App from './App';
+import { LIKES_KEY } from './recommendations';
+
+beforeEach(() => window.localStorage.clear());
 
 test('shows a labeled demo and movies grouped by year', () => {
   render(<App />);
@@ -50,4 +53,28 @@ test('filters by year and keeps the search and clear controls in sync', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Clear search and filters' }));
   expect(year).toHaveValue('');
   expect(screen.getByRole('status')).toHaveTextContent('60 of 60 titles');
+});
+
+test('creates explained genre picks, remembers likes, and clears them', () => {
+  const { unmount } = render(<App />);
+  const panel = screen.getByRole('region', { name: 'For you' });
+  expect(within(panel).getByText(/like your first film/i)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Like Interstellar', exact: true }));
+  const picks = within(panel).getAllByRole('article');
+  expect(picks).toHaveLength(3);
+  expect(within(picks[0]).getByText(/because you liked Interstellar/i)).toBeInTheDocument();
+  expect(within(panel).queryByRole('heading', { name: 'Interstellar' })).not.toBeInTheDocument();
+  expect(window.localStorage.getItem(LIKES_KEY)).toContain('2014:Interstellar');
+  unmount();
+  render(<App />);
+  expect(screen.getByRole('button', { name: 'Like Interstellar', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(screen.getByRole('button', { name: 'Reset likes' }));
+  expect(screen.getByText(/like your first film/i)).toBeInTheDocument();
+  expect(window.localStorage.getItem(LIKES_KEY)).toBeNull();
+});
+
+test('ignores malformed stored preferences', () => {
+  window.localStorage.setItem(LIKES_KEY, '{broken');
+  render(<App />);
+  expect(screen.getByText(/like your first film/i)).toBeInTheDocument();
 });

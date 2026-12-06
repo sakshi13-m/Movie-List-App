@@ -39,3 +39,14 @@ body { background: #100e19; color: #fcf7ff; }
 .filter-summary { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem .8rem; margin-top: .7rem; }
 .filter-summary .result-count { margin: 0; }
 .tab.clear-filters { margin-inline-start: auto; min-height: 44px; }
+
+.hero-picks-link { display: inline-block; margin-top: 1.05rem; color: #ffcca9; text-underline-offset: .2em; }
+.for-you { margin-top: 1.3rem; border: 1px solid #745b89; border-radius: .9rem; background: #231c34; padding: 1.1rem clamp(1rem, 3vw, 1.6rem); }
+.for-you h2 { margin: .25rem 0 .4rem; font-size: 1.55rem; }
+.picks-header { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: .65rem 1rem; }
+.picks-header p:not(.eyebrow) { margin: 0; }
+.picks-privacy { color: #d4c7e2; font-size: .86rem; }
+.for-you a { color: #ffcca9; }
+.liked-films { display: flex; flex-wrap: wrap; list-style: none; gap: .4rem; padding: 0; margin: 0 0 .8rem; }
+.sample-movie-card .pick-reason { margin-top: .75rem; color: #ffcca9; font-size: .85rem; }
+.sample-movie-card .like-button { margin-top: .85rem; }

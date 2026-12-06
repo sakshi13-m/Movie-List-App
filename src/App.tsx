@@ -1,7 +1,9 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import './App.scss';
 import { genres } from './apiServices/genreList';
 import { sampleMovies, sampleYears } from './apiServices/movieList';
+import { MovieCard } from './components/MovieCard';
+import { loadLikes, movieKey, recommend, saveLikes } from './recommendations';
 import { Movies } from './Movies';
 import { TabPanel } from './components/TabPanel';
 
@@ -9,6 +11,15 @@ function App() {
   const [selectedGenres, setSelectedGenres] = useState<number[]>([]);
   const [query, setQuery] = useState('');
   const [year, setYear] = useState('');
+  const [likes, setLikes] = useState(() => loadLikes(sampleMovies));
+  useEffect(() => saveLikes(likes), [likes]);
+  const picks = recommend(sampleMovies, likes);
+  const likedFilms = sampleMovies.filter(movie => likes.includes(movieKey(movie)));
+
+  function toggleLike(key: string) {
+    setLikes(current => current.includes(key) ? current.filter(item => item !== key) : [...current, key]);
+  }
+
   const searchRef = useRef<HTMLInputElement>(null);
   const term = query.trim().toLowerCase();
   const matches = sampleMovies.filter(movie => movie.title.toLowerCase().includes(term) &&
@@ -39,11 +50,42 @@ function App() {
           <p className="eyebrow">DEMO CATALOGUE <span aria-hidden="true">/</span> VOL. 01</p>
           <h1 aria-label="MovieFlix">Movie<span>Flix</span></h1>
           <p>{sampleMovies.length} films from {sampleYears[sampleYears.length - 1]}–{sampleYears[0]}, spanning Indian and international cinema. Browse by title, release year or genre.</p>
+          <a className="hero-picks-link" href="#for-you">Find your next film ↓</a>
         </div>
         <div className="film-ticket" aria-hidden="true">
           <span>ADMIT ONE</span><strong>{sampleMovies.length}</strong><span>THE SAMPLE COLLECTION</span>
         </div>
       </header>
+      <section className="for-you" id="for-you" aria-labelledby="picks-title">
+        <div className="picks-header">
+          <div>
+            <p className="eyebrow">BASED ON YOUR TASTE</p>
+            <h2 id="picks-title">For you</h2>
+            <p>Like films you’ve enjoyed. MovieFlix matches their genres to other titles in the collection.</p>
+          </div>
+          {likedFilms.length > 0 && <button className="tab" type="button" onClick={() => setLikes([])}>Reset likes</button>}
+        </div>
+        <p className="picks-privacy">Likes are kept in this browser, not sent to a server.</p>
+        {likedFilms.length === 0 ? (
+          <a className="text-link" href="#browse-title">Browse the collection to like your first film ↓</a>
+        ) : (
+          <>
+            <ul className="liked-films" aria-label="Liked films">
+              {likedFilms.map(film => <li key={movieKey(film)}>
+                <button className="tab" type="button" aria-label={`Remove like for ${film.title}`} onClick={() => toggleLike(movieKey(film))}>
+                  {film.title} <span aria-hidden="true">×</span>
+                </button>
+              </li>)}
+            </ul>
+            {picks.length === 0 && <p>No more genre matches. Try liking a different kind of film.</p>}
+            <div className="film-grid">
+              {picks.map(({ movie, best }) => best && <MovieCard key={movieKey(movie)} item={movie}
+                reason={`Because you liked ${best.seed.title} · ${genres.filter(genre => best.shared.includes(genre.id)).map(genre => genre.name).join(', ')}`}
+                liked={false} toggleLike={() => toggleLike(movieKey(movie))} />)}
+            </div>
+          </>
+        )}
+      </section>
       <section className="browse-controls" aria-labelledby="browse-title">
         <div className="browse-bar">
           <div><p className="eyebrow">THE COLLECTION</p><h2 id="browse-title">Find a film</h2></div>
@@ -76,7 +118,7 @@ function App() {
           <button className="tab selected-tab" type="button" onClick={reset}>Clear search and filters</button>
         </section>
       ) : (
-        <Movies movies={matches} />
+        <Movies movies={matches} likes={likes} toggleLike={toggleLike} />
       )}
       <footer className="movie-footer">MovieFlix · A sample catalogue, not a streaming service.</footer>
     </main>

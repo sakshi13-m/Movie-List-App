@@ -30,3 +30,12 @@ body { background: #100e19; color: #fcf7ff; }
 .no-results h2 { margin: 0; }
 .movie-footer { padding: 1.3rem 0 .4rem; color: #d4c7e2; font-size: .85rem; }
 @media (max-width: 38rem) { .film-hero { grid-template-columns: 1fr; } .film-ticket { justify-self: start; min-width: 9.5rem; margin: .15rem .35rem .5rem; } }
+
+.movie-fields { display: flex; align-items: end; flex-wrap: wrap; gap: .65rem; width: min(100%, 30rem); }
+.movie-fields .movie-search { flex: 1 1 12rem; }
+.movie-year { flex: 1 1 8rem; display: grid; gap: .26rem; }
+.movie-year label { font-weight: 650; font-size: .9rem; }
+.movie-year select { font: inherit; color: #fcf7ff; min-height: 44px; border: 1px solid #827291; border-radius: .5rem; background: #100e19; padding: .45rem .7rem; }
+.filter-summary { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem .8rem; margin-top: .7rem; }
+.filter-summary .result-count { margin: 0; }
+.tab.clear-filters { margin-inline-start: auto; min-height: 44px; }

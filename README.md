@@ -2,7 +2,7 @@
 
 [Open the GitHub Pages demo](https://sakshi13-m.github.io/Movie-List-App/)
 
-A responsive React, TypeScript, and SCSS demo for browsing movies by release year and searching by title, and filtering by genre. The public preview uses a small, bundled sample catalogue (2012–2014), so it works without a backend, sign-in, or API key. It does not display live TMDB data.
+A responsive React, TypeScript, and SCSS demo with 60 curated films from 2012–2024. Browse by release year, search by title, or filter by genre. The catalogue mixes Indian and international films and uses editorial summaries. It works without a backend, sign-in, API key, or live TMDB data.
 
 ## Run locally
 

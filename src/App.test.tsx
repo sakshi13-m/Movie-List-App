@@ -59,7 +59,7 @@ test('creates explained genre picks, remembers likes, and clears them', () => {
   const { unmount } = render(<App />);
   const panel = screen.getByRole('region', { name: 'For you' });
   expect(within(panel).getByText(/like your first film/i)).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Like Interstellar', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'Like Interstellar' }));
   const picks = within(panel).getAllByRole('article');
   expect(picks).toHaveLength(3);
   expect(within(picks[0]).getByText(/because you liked Interstellar/i)).toBeInTheDocument();
@@ -67,7 +67,7 @@ test('creates explained genre picks, remembers likes, and clears them', () => {
   expect(window.localStorage.getItem(LIKES_KEY)).toContain('2014:Interstellar');
   unmount();
   render(<App />);
-  expect(screen.getByRole('button', { name: 'Like Interstellar', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('button', { name: 'Like Interstellar' })).toHaveAttribute('aria-pressed', 'true');
   fireEvent.click(screen.getByRole('button', { name: 'Reset likes' }));
   expect(screen.getByText(/like your first film/i)).toBeInTheDocument();
   expect(window.localStorage.getItem(LIKES_KEY)).toBeNull();

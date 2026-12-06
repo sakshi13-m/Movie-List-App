@@ -1,80 +1,24 @@
-import React, { useCallback, useEffect, useRef } from "react";
-import { MovieCard } from "./components/MovieCard";
-import './Movies.scss'
-import { getMovieList } from "./apiServices/movieList";
+import React from 'react';
+import { MovieCard } from './components/MovieCard';
+import { sampleMovies, sampleYears } from './apiServices/movieList';
+import './Movies.scss';
 
-interface props {
-  movieList: Array<any>,
-  setMovieList: Function,
-  genreList: Array<any>
-}
-
-export const Movies = ({ movieList, setMovieList, genreList }: props) => {
-  const yearRef = useRef<HTMLDivElement | null>(null);
-  let isLoading = false;
-
-  const checkYearPresent = (year: number) => {
-    const check = movieList.find((item) => item.year === year)
-    return check ? true : false
-  }
-
-  const sortFetchedList = (list: Array<any>) => {
-    list.sort((a, b) => a.year - b.year)
-    return list
-  }
-
-  const getYear = (flag: boolean) => {
-    if (movieList.length === 1) return 2012
-    sortFetchedList(movieList)
-    return flag ? movieList[0].year : movieList.at(-1).year
-  }
-
-  const fetchData = async (year: number) => {
-    isLoading = true
-    const { results } = await getMovieList(year);
-    setMovieList(sortFetchedList([
-      ...movieList,
-      { 'year': year, 'data': results }
-
-    ]))
-    isLoading = false
-  }
-
-  const handleScroll = useCallback(() => {
-    const container = yearRef.current;
-    if (container) {
-      if (container.scrollTop === 0) {
-        const prevYear = getYear(true) - 1
-        !isLoading && !checkYearPresent(prevYear) && fetchData(prevYear);
-      } else if (container.scrollHeight - container.scrollTop === container.clientHeight) {
-        const nextYear = getYear(false) + 1
-        !isLoading && !checkYearPresent(nextYear) && fetchData(nextYear);
-      }
-    }
-  }, [fetchData]);
-
-  useEffect(() => {
-    const container = yearRef.current;
-    if (container) {
-      container.addEventListener('scroll', handleScroll);
-      return () => {
-        container.removeEventListener('scroll', handleScroll);
-      };
-    }
-  }, [handleScroll]);
+export const Movies = ({ selectedGenres }: { selectedGenres: number[] }) => {
+  const movies = sampleMovies.filter(movie =>
+    selectedGenres.length === 0 || selectedGenres.some(id => movie.genreIds.includes(id))
+  );
 
   return (
-    <div className="list-div" id={'movie-list-div'} ref={yearRef}>
-      {
-        movieList.map((item: any) => (
-          <div className="year-div">
-            <h2>{item.year}</h2>
-            {item.data.length > 0 ?
-              item.data.map((movieDetails: any) => <MovieCard genreList={genreList} item={movieDetails} />)
-              : <div>Unable to fetch data based on your choice</div>}
-          </ div>
-        ))
-      }
+    <div className="list-div">
+      {sampleYears.map(year => {
+        const moviesForYear = movies.filter(movie => movie.year === year);
+        return moviesForYear.length > 0 ? (
+          <section className="year-div" key={year} aria-labelledby={`year-${year}`}>
+            <h2 id={`year-${year}`}>{year}</h2>
+            {moviesForYear.map(movie => <MovieCard key={movie.title} item={movie} />)}
+          </section>
+        ) : null;
+      })}
     </div>
-  )
-}
+  );
+};

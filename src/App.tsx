@@ -1,28 +1,29 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import './App.scss';
+import { genres } from './apiServices/genreList';
 import { Movies } from './Movies';
-import { getMovieList } from './apiServices/movieList';
 import { TabPanel } from './components/TabPanel';
 
 function App() {
-  const [movieList, setMovieList] = useState<Array<Object>>([])
-  const [genreList, setGenreList] = useState([{ id: 0, name: 'All' }]);
+  const [selectedGenres, setSelectedGenres] = useState<number[]>([]);
 
-  const fetchMovieList = async () => {
-    const { results } = await getMovieList(2012, 1500)
-    setMovieList([{'year':2012, 'data': results}])
+  function toggleGenre(id: number) {
+    if (id === 0) {
+      setSelectedGenres([]);
+    } else {
+      setSelectedGenres(current => current.includes(id)
+        ? current.filter(genre => genre !== id)
+        : [...current, id]);
+    }
   }
 
-  useEffect(() => {
-    if(movieList.length === 0 ) fetchMovieList()
-  }, [])
-
   return (
-    <div className="App">
-      <h2>Movies</h2>
-      <TabPanel setMovieList={setMovieList} genreList={genreList} setGenreList={setGenreList} />
-      <Movies movieList={movieList} setMovieList={setMovieList} genreList={genreList} />
-    </div>
+    <main className="App">
+      <h1>MovieFlix</h1>
+      <p>Demo catalogue · Browse 2012–2014 and filter by genre.</p>
+      <TabPanel genres={genres} selectedGenres={selectedGenres} toggleGenre={toggleGenre} />
+      <Movies selectedGenres={selectedGenres} />
+    </main>
   );
 }
 

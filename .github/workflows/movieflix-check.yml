@@ -1,6 +1,8 @@
 name: MovieFlix pull request check
 
 on:
+  push:
+    branches: [movieflix/browse-refresh]
   pull_request:
     branches: [main]
 

@@ -78,3 +78,25 @@ test('ignores malformed stored preferences', () => {
   render(<App />);
   expect(screen.getByText(/like your first film/i)).toBeInTheDocument();
 });
+
+test('TMDB mode sends the selected year and falls back if a request fails', async () => {
+  const previous = global.fetch;
+  const fixture = { movies: [{ id: 12, title: 'TMDB test film', year: 2014, overview: 'Synopsis', poster: null, genreIds: [], language: 'en' }], page: 1, pages: 1 };
+  const request = jest.fn()
+    .mockResolvedValueOnce({ ok: true, json: async () => fixture })
+    .mockResolvedValueOnce({ ok: true, json: async () => fixture })
+    .mockRejectedValueOnce(new Error('offline'));
+  global.fetch = request;
+  try {
+    render(<App tmdbUrl="https://worker.example/api/movies" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Explore TMDB' }));
+    expect(await screen.findByRole('heading', { name: 'TMDB test film' })).toBeInTheDocument();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Release year' }), { target: { value: '2014' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+    expect(await screen.findByRole('heading', { name: 'TMDB test film' })).toBeInTheDocument();
+    expect(new URL(request.mock.calls[1][0]).searchParams.get('year')).toBe('2014');
+    fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Browse offline' }));
+    expect(screen.getByRole('heading', { name: 'Interstellar' })).toBeInTheDocument();
+  } finally { global.fetch = previous; }
+});

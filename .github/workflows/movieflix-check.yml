@@ -20,6 +20,7 @@ jobs:
       - run: npm test -- --watchAll=false --runInBand
         env:
           CI: 'true'
+      - run: node --test worker/index.test.mjs
       - run: npm run build
         env:
           CI: 'false'

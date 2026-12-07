@@ -4,10 +4,20 @@ import { genres } from './apiServices/genreList';
 import { sampleMovies, sampleYears } from './apiServices/movieList';
 import { MovieCard } from './components/MovieCard';
 import { loadLikes, movieKey, recommend, saveLikes } from './recommendations';
+import { YearField } from './components/YearField';
+import { TmdbBrowse } from './TmdbBrowse';
 import { Movies } from './Movies';
 import { TabPanel } from './components/TabPanel';
 
-function App() {
+function App({ tmdbUrl = process.env.REACT_APP_TMDB_PROXY_URL }: { tmdbUrl?: string } = {}) {
+  const [source, setSource] = useState<'offline' | 'online'>('offline');
+  let endpoint: string | undefined;
+  if (tmdbUrl) {
+    try {
+      const url = new URL(tmdbUrl);
+      if (url.protocol === 'https:' || (process.env.NODE_ENV !== 'production' && url.protocol === 'http:' && url.hostname === 'localhost')) endpoint = url.href;
+    } catch { /* Invalid deployment configuration leaves the curated collection available. */ }
+  }
   const [selectedGenres, setSelectedGenres] = useState<number[]>([]);
   const [query, setQuery] = useState('');
   const [year, setYear] = useState('');
@@ -61,13 +71,13 @@ function App() {
           <div>
             <p className="eyebrow">BASED ON YOUR TASTE</p>
             <h2 id="picks-title">For you</h2>
-            <p>Like films you’ve enjoyed. MovieFlix matches their genres to other titles in the collection.</p>
+            <p>Like films in the curated collection to get genre-based suggestions.</p>
           </div>
           {likedFilms.length > 0 && <button className="tab" type="button" onClick={() => setLikes([])}>Reset likes</button>}
         </div>
         <p className="picks-privacy">Likes are kept in this browser, not sent to a server.</p>
         {likedFilms.length === 0 ? (
-          <a className="text-link" href="#browse-title">Browse the collection to like your first film ↓</a>
+          <a className="text-link" href="#browse-title" onClick={() => setSource('offline')}>Browse the collection to like your first film ↓</a>
         ) : (
           <>
             <ul className="liked-films" aria-label="Liked films">
@@ -86,21 +96,20 @@ function App() {
           </>
         )}
       </section>
+      {endpoint && <div className="catalogue-switch" role="group" aria-label="Catalogue source">
+        <button className={source === 'offline' ? 'tab selected-tab' : 'tab'} type="button" aria-pressed={source === 'offline'} onClick={() => setSource('offline')}>Curated collection</button>
+        <button className={source === 'online' ? 'tab selected-tab' : 'tab'} type="button" aria-pressed={source === 'online'} onClick={() => setSource('online')}>Explore TMDB</button>
+      </div>}
+      {source === 'online' && endpoint ? <TmdbBrowse endpoint={endpoint} onOffline={() => setSource('offline')} /> : <>
       <section className="browse-controls" aria-labelledby="browse-title">
         <div className="browse-bar">
           <div><p className="eyebrow">THE COLLECTION</p><h2 id="browse-title">Find a film</h2></div>
           <div className="movie-fields">
-          <div className="movie-search">
-            <label htmlFor="movie-search">Search by title</label>
-            <input ref={searchRef} id="movie-search" type="search" placeholder="Try Interstellar" value={query} onChange={event => setQuery(event.target.value)} />
-          </div>
-          <div className="movie-year">
-            <label htmlFor="movie-year">Release year</label>
-            <select id="movie-year" value={year} onChange={event => setYear(event.target.value)}>
-              <option value="">All years</option>
-              {sampleYears.map(item => <option key={item} value={item}>{item}</option>)}
-            </select>
-          </div>
+            <div className="movie-field">
+              <label htmlFor="movie-search">Search by title</label>
+              <input ref={searchRef} id="movie-search" type="search" placeholder="Try Interstellar" value={query} onChange={event => setQuery(event.target.value)} />
+            </div>
+            <YearField id="movie-year" value={year} years={sampleYears} onChange={setYear} />
           </div>
         </div>
         <TabPanel genres={genres} selectedGenres={selectedGenres} toggleGenre={toggleGenre} />
@@ -121,6 +130,7 @@ function App() {
         <Movies movies={matches} likes={likes} toggleLike={toggleLike} />
       )}
       <footer className="movie-footer">MovieFlix · A sample catalogue, not a streaming service.</footer>
+      </> }
     </main>
   );
 }

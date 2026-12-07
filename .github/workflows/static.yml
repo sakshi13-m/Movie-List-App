@@ -42,6 +42,7 @@ jobs:
         env:
           PUBLIC_URL: ${{ steps.pages.outputs.base_path }}
           CI: 'false'
+          REACT_APP_TMDB_PROXY_URL: ${{ vars.TMDB_PROXY_URL }}
       - name: Check project asset paths
         run: |
           test -f build/index.html

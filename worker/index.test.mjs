@@ -48,3 +48,20 @@ test('upstream errors are reduced to a public-safe message', async () => {
   assert.equal(result.status, 502);
   assert.equal((await result.json()).error, 'Movie data is temporarily unavailable');
 });
+
+test('filters the whole discover catalogue by genre, rating and vote count', async () => {
+  const res = await handle(req('genre=53&minRating=7&page=2'), env, address => {
+    const url = new URL(address);
+    assert.equal(url.pathname, '/3/discover/movie');
+    assert.equal(url.searchParams.get('with_genres'), '53');
+    assert.equal(url.searchParams.get('vote_average.gte'), '7');
+    assert.equal(url.searchParams.get('vote_count.gte'), '50');
+    assert.equal(url.searchParams.get('page'), '2');
+    return Response.json({ total_pages: 4, results: [{ id: 1, title: 'Film', vote_average: 7.6, vote_count: 70 }] });
+  });
+  const result = await res.json();
+  assert.equal(result.movies[0].rating, 7.6);
+  assert.equal(result.movies[0].votes, 70);
+  assert.equal(result.page, 2);
+  assert.equal((await handle(req('minRating=12'), env, () => assert.fail('unexpected upstream call'))).status, 400);
+});

@@ -1,4 +1,4 @@
-const ALLOWED_PARAMS = new Set(['query', 'year', 'genre', 'language', 'page']);
+const ALLOWED_PARAMS = new Set(['query', 'year', 'genre', 'language', 'minRating', 'page']);
 const LANGUAGES = new Set(['hi', 'en', 'ml', 'ta', 'te', 'ko', 'ja', 'fr']);
 
 export async function handle(request, env, upstream = fetch) {
@@ -17,9 +17,10 @@ export async function handle(request, env, upstream = fetch) {
   const year = input.get('year') ?? '';
   const genre = input.get('genre') ?? '';
   const language = input.get('language') ?? '';
+  const minRating = input.get('minRating') ?? '';
   const page = input.get('page') ?? '1';
   if (Array.from(input.keys()).some(key => !ALLOWED_PARAMS.has(key) || input.getAll(key).length > 1) ||
-      query.length > 100 || (query && (genre || language)) ||
+      query.length > 100 || (query && (genre || language || minRating)) || (minRating && !/^[6-9]$/.test(minRating)) ||
       (year && (!/^\d{4}$/.test(year) || Number(year) < 1888 || Number(year) > new Date().getFullYear() + 1)) ||
       (genre && !/^[1-9]\d{0,4}$/.test(genre)) || (language && !LANGUAGES.has(language)) ||
       (!/^[1-9]\d{0,2}$/.test(page) || Number(page) > 500)) {
@@ -38,6 +39,10 @@ export async function handle(request, env, upstream = fetch) {
     target.searchParams.set('include_video', 'false');
     if (genre) target.searchParams.set('with_genres', genre);
     if (language) target.searchParams.set('with_original_language', language);
+    if (minRating) {
+      target.searchParams.set('vote_average.gte', minRating);
+      target.searchParams.set('vote_count.gte', '50');
+    }
   }
 
   try {
@@ -56,6 +61,9 @@ export async function handle(request, env, upstream = fetch) {
       overview: typeof movie.overview === 'string' ? movie.overview.slice(0, 2000) : '',
       poster: /^\/[a-zA-Z0-9]+\.jpg$/.test(movie.poster_path ?? '') ? `https://image.tmdb.org/t/p/w342${movie.poster_path}` : null,
       genreIds: Array.isArray(movie.genre_ids) ? movie.genre_ids.filter(Number.isInteger).slice(0, 20) : [],
+      rating: Number.isFinite(movie.vote_average) && movie.vote_average >= 0 && movie.vote_average <= 10 &&
+        Number.isSafeInteger(movie.vote_count) && movie.vote_count > 0 ? movie.vote_average : null,
+      votes: Number.isSafeInteger(movie.vote_count) && movie.vote_count > 0 ? movie.vote_count : 0,
       language: /^[a-z]{2}$/.test(movie.original_language ?? '') ? movie.original_language : '',
     }));
     return json({ movies, page: Number(page), pages: Math.min(500, Number(data.total_pages) || 0) });

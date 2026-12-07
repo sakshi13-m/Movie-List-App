@@ -53,7 +53,7 @@ body { background: #100e19; color: #fcf7ff; }
 .select-wrap select:focus, .movie-field input:focus { border-color: #ffcca9; }
 .catalogue-switch, .tmdb-actions, .tmdb-credit { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; margin-top: .95rem; }
 .tmdb-fields { margin-top: .8rem; }
-.tmdb-extra { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.tmdb-extra { grid-template-columns: repeat(3,minmax(0,1fr)); }
 .tmdb-extra[hidden] { display: none; }
 .tmdb-hint { font-size: .88rem; color: #d4c7e2; }
 .tmdb-card { overflow: hidden; }
@@ -61,3 +61,4 @@ body { background: #100e19; color: #fcf7ff; }
 .tmdb-actions .tab:disabled { opacity: .55; cursor: default; }
 @media (max-width: 27rem) { .movie-fields, .tmdb-fields { grid-template-columns: minmax(0,1fr); } }
 @media (forced-colors: active) { .select-wrap select { appearance: auto; } .select-wrap::after { display: none; } }
+.sample-movie-card .tmdb-rating { color: #ffcca9; font-size: .85rem; font-weight: 750; margin: 0 0 .55rem; }

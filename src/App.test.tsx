@@ -100,3 +100,22 @@ test('TMDB mode sends the selected year and falls back if a request fails', asyn
     expect(screen.getByRole('heading', { name: 'Interstellar' })).toBeInTheDocument();
   } finally { global.fetch = previous; }
 });
+
+test('combines the TMDB genre and rating filters and labels the score', async () => {
+  const previous = global.fetch;
+  const fixture = { movies: [{ id: 12, title: 'Thriller fixture', year: 2014, overview: 'Synopsis', poster: null, genreIds: [53], language: 'en', rating: 8.2, votes: 94 }], page: 1, pages: 1 };
+  const request = jest.fn().mockResolvedValue({ ok: true, json: async () => fixture });
+  global.fetch = request;
+  try {
+    render(<App tmdbUrl="https://worker.example/api/movies" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Explore TMDB' }));
+    expect(await screen.findByText('TMDB 8.2/10 · 94 votes')).toBeInTheDocument();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Genre' }), { target: { value: '53' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Minimum TMDB rating' }), { target: { value: '8' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+    expect(await screen.findByText('TMDB 8.2/10 · 94 votes')).toBeInTheDocument();
+    const url = new URL(request.mock.calls[1][0]);
+    expect(url.searchParams.get('genre')).toBe('53');
+    expect(url.searchParams.get('minRating')).toBe('8');
+  } finally { global.fetch = previous; }
+});

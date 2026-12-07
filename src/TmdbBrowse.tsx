@@ -4,10 +4,10 @@ import { onlineYears, YearField } from './components/YearField';
 
 const languages = [['hi','Hindi'], ['en','English'], ['ml','Malayalam'], ['ta','Tamil'], ['te','Telugu'], ['ko','Korean'], ['ja','Japanese'], ['fr','French']];
 const logo = 'https://www.themoviedb.org/assets/v4/logos/v2/blue_short-8e7b30f73a4020692ccca9c88bafe5dcb6f8a62a4c6bc55cd9ba82bb2cd95f6c.svg';
-type Movie = { id: number; title: string; year: number | null; overview: string; poster: string | null; genreIds: number[]; language: string; };
+type Movie = { id: number; title: string; year: number | null; overview: string; poster: string | null; genreIds: number[]; language: string; rating: number | null; votes: number; };
 type Result = { movies: Movie[]; page: number; pages: number };
-type Filters = { query: string; year: string; genre: string; language: string; page: number };
-const initial: Filters = { query: '', year: '', genre: '', language: '', page: 1 };
+type Filters = { query: string; year: string; genre: string; language: string; minRating: string; page: number };
+const initial: Filters = { query: '', year: '', genre: '', language: '', minRating: '', page: 1 };
 
 export function TmdbBrowse({ endpoint, onOffline }: { endpoint: string; onOffline: () => void }) {
   const [draft, setDraft] = useState(initial);
@@ -34,7 +34,7 @@ export function TmdbBrowse({ endpoint, onOffline }: { endpoint: string; onOfflin
   }, [endpoint, filters]);
 
   function apply() {
-    setFilters({ ...draft, query: draft.query.trim(), genre: searching ? '' : draft.genre, language: searching ? '' : draft.language, page: 1 });
+    setFilters({ ...draft, query: draft.query.trim(), genre: searching ? '' : draft.genre, language: searching ? '' : draft.language, minRating: searching ? '' : draft.minRating, page: 1 });
   }
 
   return (
@@ -58,6 +58,13 @@ export function TmdbBrowse({ endpoint, onOffline }: { endpoint: string; onOfflin
                 {genres.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
               </select></div>
             </div>
+            <div className="movie-field"><label htmlFor="tmdb-rating">Minimum TMDB rating</label>
+              <div className="select-wrap"><select id="tmdb-rating" value={draft.minRating}
+                onChange={event => setDraft({ ...draft, minRating: event.target.value })}>
+                <option value="">Any rating</option>
+                {[6, 7, 8, 9].map(score => <option key={score} value={score}>{score}+ / 10</option>)}
+              </select></div>
+            </div>
             <div className="movie-field"><label htmlFor="tmdb-language">Original language</label>
               <div className="select-wrap"><select id="tmdb-language" value={draft.language}
                 onChange={event => setDraft({ ...draft, language: event.target.value })}>
@@ -66,7 +73,8 @@ export function TmdbBrowse({ endpoint, onOffline }: { endpoint: string; onOfflin
               </select></div>
             </div>
           </div>
-          {searching && <p className="tmdb-hint">Title search can combine with release year. Clear the title to browse by genre or language.</p>}
+          {searching && <p className="tmdb-hint">Title search can combine with release year. Clear the title to browse by genre, rating or language.</p>}
+          {!searching && draft.minRating && <p className="tmdb-hint">Rated results need at least 50 TMDB votes.</p>}
           <div className="tmdb-actions">
             <button type="submit" className="tab selected-tab">Apply filters</button>
             <button type="button" className="tab" onClick={() => { setDraft(initial); setFilters({ ...initial }); }}>Clear filters</button>
@@ -87,7 +95,9 @@ export function TmdbBrowse({ endpoint, onOffline }: { endpoint: string; onOfflin
               <article className="sample-movie-card tmdb-card" key={movie.id}>
                 {movie.poster && <img className="tmdb-poster" alt="" loading="lazy" decoding="async" width="342" height="513" src={movie.poster} />}
                 <span className="sample-movie-genres">{[movie.year, movie.language.toUpperCase(), ...genres.filter(g => movie.genreIds.includes(g.id)).map(g => g.name)].filter(Boolean).join(' · ')}</span>
-                <h3>{movie.title}</h3><p>{movie.overview || 'No synopsis available.'}</p>
+                <h3>{movie.title}</h3>
+                {typeof movie.rating === 'number' && <p className="tmdb-rating">TMDB {movie.rating.toFixed(1)}/10 · {movie.votes.toLocaleString()} {movie.votes === 1 ? 'vote' : 'votes'}</p>}
+                <p>{movie.overview || 'No synopsis available.'}</p>
               </article>
             ))}</div>
             {result.pages > 1 && <nav className="tmdb-actions" aria-label="Movie results pages">

@@ -27,3 +27,26 @@ jobs:
           PUBLIC_URL: /Movie-List-App
       - name: Check GitHub Pages asset prefix
         run: grep -Fq '/Movie-List-App/static/js/' build/index.html
+      - name: Verify live TMDB filters
+        if: ${{ vars.TMDB_PROXY_URL != '' }}
+        env:
+          TMDB_PROXY_URL: ${{ vars.TMDB_PROXY_URL }}
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          const origin = 'https://sakshi13-m.github.io';
+          const url = new URL(process.env.TMDB_PROXY_URL);
+          assert.equal(url.protocol, 'https:');
+          assert.equal(url.pathname, '/api/movies');
+          assert.ok(!url.username && !url.password && !url.search && !url.hash, 'Use the public Worker URL only.');
+          url.search = new URLSearchParams({ genre: '53', minRating: '8' }).toString();
+          const response = await fetch(url, { headers: { Origin: origin }, signal: AbortSignal.timeout(15000), redirect: 'error' });
+          assert.equal(response.status, 200, 'The Worker should return live results.');
+          assert.equal(response.headers.get('access-control-allow-origin'), origin);
+          const { movies } = await response.json();
+          assert.ok(Array.isArray(movies) && movies.length, 'Expected at least one thriller rated 8 or higher.');
+          for (const movie of movies) {
+            assert.ok(movie.genreIds.includes(53) && movie.rating >= 8 && movie.votes >= 50, 'Movie failed the requested filters.');
+          }
+          console.log('Live TMDB check passed: ' + movies.length + ' thrillers rated 8+ with at least 50 votes.');
+          JS

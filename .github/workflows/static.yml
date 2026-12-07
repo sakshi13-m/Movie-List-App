@@ -17,6 +17,8 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    env:
+      TMDB_PROXY_URL: ${{ vars.TMDB_PROXY_URL || 'https://movieflix-tmdb.sakshi13-m.workers.dev/api/movies' }}
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -32,8 +34,6 @@ jobs:
         id: pages
         uses: actions/configure-pages@v5
       - name: Verify live TMDB filters
-        env:
-          TMDB_PROXY_URL: ${{ vars.TMDB_PROXY_URL }}
         run: node worker/smoke.mjs
       - name: Install dependencies
         run: npm ci
@@ -46,7 +46,7 @@ jobs:
         env:
           PUBLIC_URL: ${{ steps.pages.outputs.base_path }}
           CI: 'false'
-          REACT_APP_TMDB_PROXY_URL: ${{ vars.TMDB_PROXY_URL }}
+          REACT_APP_TMDB_PROXY_URL: ${{ env.TMDB_PROXY_URL }}
       - name: Check project asset paths
         run: |
           test -f build/index.html

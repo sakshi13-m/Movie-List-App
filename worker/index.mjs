@@ -48,7 +48,8 @@ export async function handle(request, env, upstream = fetch) {
   try {
     const response = await upstream(target.toString(), {
       headers: { Authorization: `Bearer ${env.TMDB_READ_TOKEN}`, Accept: 'application/json' },
-      redirect: 'error',
+      // Do not forward bearer credentials; non-2xx responses are rejected below.
+      redirect: 'manual',
       signal: AbortSignal.timeout(7000),
     });
     if (!response.ok) return json({ error: 'Movie data is temporarily unavailable' }, response.status === 429 ? 429 : 502);

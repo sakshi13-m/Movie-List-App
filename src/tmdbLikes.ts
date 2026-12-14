@@ -10,7 +10,7 @@ export function loadTmdbLikes(): TmdbLike[] {
       if (!item || !Number.isSafeInteger(item.id) || item.id <= 0 || typeof item.title !== 'string' || !item.title.trim()) continue;
       films.set(item.id, { id: item.id, title: item.title, year: Number.isInteger(item.year) ? item.year : null });
     }
-    return [...films.values()];
+    return Array.from(films.values());
   } catch {
     return [];
   }

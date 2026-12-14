@@ -6,6 +6,8 @@ import { MovieCard } from './components/MovieCard';
 import { loadLikes, movieKey, recommend, saveLikes } from './recommendations';
 import { YearField } from './components/YearField';
 import { TmdbBrowse } from './TmdbBrowse';
+import { loadTmdbLikes, saveTmdbLikes } from './tmdbLikes';
+import type { TmdbLike } from './tmdbLikes';
 import { Movies } from './Movies';
 import { TabPanel } from './components/TabPanel';
 
@@ -22,7 +24,15 @@ function App({ tmdbUrl = process.env.REACT_APP_TMDB_PROXY_URL }: { tmdbUrl?: str
   const [query, setQuery] = useState('');
   const [year, setYear] = useState('');
   const [likes, setLikes] = useState(() => loadLikes(sampleMovies));
+  const [tmdbLikes, setTmdbLikes] = useState(loadTmdbLikes);
   useEffect(() => saveLikes(likes), [likes]);
+  useEffect(() => saveTmdbLikes(tmdbLikes), [tmdbLikes]);
+
+  function toggleTmdbLike(movie: TmdbLike) {
+    const { id, title, year } = movie;
+    setTmdbLikes(current => current.some(film => film.id === id)
+      ? current.filter(film => film.id !== id) : [...current, { id, title, year }]);
+  }
   const picks = recommend(sampleMovies, likes);
   const likedFilms = sampleMovies.filter(movie => likes.includes(movieKey(movie)));
 
@@ -96,11 +106,22 @@ function App({ tmdbUrl = process.env.REACT_APP_TMDB_PROXY_URL }: { tmdbUrl?: str
           </>
         )}
       </section>
+      {tmdbLikes.length > 0 && <section className="for-you" id="liked-tmdb" aria-labelledby="liked-tmdb-title">
+        <h2 id="liked-tmdb-title">Liked TMDB films</h2>
+        <p className="picks-privacy">Saved in this browser. Curated likes still drive your For you picks.</p>
+        <ul className="liked-films" aria-label="Liked TMDB films">
+          {tmdbLikes.map(film => <li key={film.id}>
+            <button className="tab" type="button" aria-label={`Remove TMDB like for ${film.title}${film.year ? ` (${film.year})` : ''}`} onClick={() => toggleTmdbLike(film)}>
+              {film.title}{film.year ? ` (${film.year})` : ''} <span aria-hidden="true">×</span>
+            </button>
+          </li>)}
+        </ul>
+      </section>}
       {endpoint && <div className="catalogue-switch" role="group" aria-label="Catalogue source">
         <button className={source === 'offline' ? 'tab selected-tab' : 'tab'} type="button" aria-pressed={source === 'offline'} onClick={() => setSource('offline')}>Curated collection</button>
         <button className={source === 'online' ? 'tab selected-tab' : 'tab'} type="button" aria-pressed={source === 'online'} onClick={() => setSource('online')}>Explore TMDB</button>
       </div>}
-      {source === 'online' && endpoint ? <TmdbBrowse endpoint={endpoint} onOffline={() => setSource('offline')} /> : <>
+      {source === 'online' && endpoint ? <TmdbBrowse endpoint={endpoint} onOffline={() => setSource('offline')} likedIds={tmdbLikes.map(film => film.id)} toggleLike={toggleTmdbLike} /> : <>
       <section className="browse-controls" aria-labelledby="browse-title">
         <div className="browse-bar">
           <div><p className="eyebrow">THE COLLECTION</p><h2 id="browse-title">Find a film</h2></div>

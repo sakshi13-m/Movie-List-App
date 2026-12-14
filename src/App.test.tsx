@@ -119,3 +119,36 @@ test('combines the TMDB genre and rating filters and labels the score', async ()
     expect(url.searchParams.get('minRating')).toBe('8');
   } finally { global.fetch = previous; }
 });
+
+test('keeps TMDB likes across searches and reloads, independent of curated likes', async () => {
+  const previous = global.fetch;
+  const movie = { id: 12, title: 'Interstellar', year: 2014, overview: '', poster: null, genreIds: [], language: 'en' };
+  global.fetch = jest.fn()
+    .mockResolvedValueOnce({ ok: true, json: async () => ({ movies: [movie], page: 1, pages: 1 }) })
+    .mockResolvedValueOnce({ ok: true, json: async () => ({ movies: [{ ...movie, id: 13, title: 'Another TMDB Film' }], page: 1, pages: 1 }) })
+    .mockResolvedValueOnce({ ok: true, json: async () => ({ movies: [movie], page: 1, pages: 1 }) });
+  try {
+    const { unmount } = render(<App tmdbUrl="https://worker.example/api/movies" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Like Interstellar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Explore TMDB' }));
+    const like = await screen.findByRole('button', { name: 'Like Interstellar (2014)' });
+    expect(like).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(like);
+    expect(like).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('link', { name: 'Liked TMDB films (1)' })).toHaveAttribute('href', '#liked-tmdb');
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search by title' }), { target: { value: 'Another' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+    expect(await screen.findByRole('heading', { name: 'Another TMDB Film' })).toBeInTheDocument();
+    const remove = { name: 'Remove TMDB like for Interstellar (2014)' };
+    expect(screen.getByRole('button', remove)).toBeInTheDocument();
+    unmount();
+
+    render(<App tmdbUrl="https://worker.example/api/movies" />);
+    expect(screen.getByRole('button', { name: 'Like Interstellar' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Explore TMDB' }));
+    expect(await screen.findByRole('button', { name: 'Like Interstellar (2014)' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', remove));
+    expect(screen.getByRole('button', { name: 'Like Interstellar (2014)' })).toHaveAttribute('aria-pressed', 'false');
+    expect(window.localStorage.getItem(LIKES_KEY)).toContain('2014:Interstellar');
+  } finally { global.fetch = previous; }
+});

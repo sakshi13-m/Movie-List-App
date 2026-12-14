@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { genres } from './apiServices/genreList';
+import type { TmdbLike } from './tmdbLikes';
 import { onlineYears, YearField } from './components/YearField';
 
 const languages = [['hi','Hindi'], ['en','English'], ['ml','Malayalam'], ['ta','Tamil'], ['te','Telugu'], ['ko','Korean'], ['ja','Japanese'], ['fr','French']];
@@ -9,7 +10,7 @@ type Result = { movies: Movie[]; page: number; pages: number };
 type Filters = { query: string; year: string; genre: string; language: string; minRating: string; page: number };
 const initial: Filters = { query: '', year: '', genre: '', language: '', minRating: '', page: 1 };
 
-export function TmdbBrowse({ endpoint, onOffline }: { endpoint: string; onOffline: () => void }) {
+export function TmdbBrowse({ endpoint, onOffline, likedIds, toggleLike }: { endpoint: string; onOffline: () => void; likedIds: number[]; toggleLike: (movie: TmdbLike) => void }) {
   const [draft, setDraft] = useState(initial);
   const [filters, setFilters] = useState(initial);
   const [result, setResult] = useState<Result | null>(null);
@@ -42,6 +43,7 @@ export function TmdbBrowse({ endpoint, onOffline }: { endpoint: string; onOfflin
       <section className="browse-controls" aria-labelledby="browse-title">
         <p className="eyebrow">ONLINE CATALOGUE</p>
         <h2 id="browse-title">Find a film on TMDB</h2>
+        {likedIds.length > 0 && <a className="hero-picks-link" href="#liked-tmdb">Liked TMDB films ({likedIds.length})</a>}
         <form onSubmit={event => { event.preventDefault(); apply(); }}>
           <div className="tmdb-fields">
             <div className="movie-field"><label htmlFor="tmdb-search">Search by title</label>
@@ -98,6 +100,11 @@ export function TmdbBrowse({ endpoint, onOffline }: { endpoint: string; onOfflin
                 <h3>{movie.title}</h3>
                 {typeof movie.rating === 'number' && <p className="tmdb-rating">TMDB {movie.rating.toFixed(1)}/10 · {movie.votes.toLocaleString()} {movie.votes === 1 ? 'vote' : 'votes'}</p>}
                 <p>{movie.overview || 'No synopsis available.'}</p>
+                <button className={likedIds.includes(movie.id) ? 'tab selected-tab like-button' : 'tab like-button'} type="button"
+                  aria-label={`Like ${movie.title}${movie.year ? ` (${movie.year})` : ''}`} aria-pressed={likedIds.includes(movie.id)}
+                  onClick={() => toggleLike(movie)}>
+                  <span aria-hidden="true">{likedIds.includes(movie.id) ? '♥ Liked' : '♡ Like'}</span>
+                </button>
               </article>
             ))}</div>
             {result.pages > 1 && <nav className="tmdb-actions" aria-label="Movie results pages">

@@ -152,3 +152,43 @@ test('keeps TMDB likes across searches and reloads, independent of curated likes
     expect(window.localStorage.getItem(LIKES_KEY)).toContain('2014:Interstellar');
   } finally { global.fetch = previous; }
 });
+
+test('a shared TMDB URL opens online only when the endpoint is valid', async () => {
+  const fetchBefore = global.fetch;
+  const urlBefore = window.location.href;
+  global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ movies: [], page: 1, pages: 1 }) });
+  try {
+    window.history.replaceState(null, '', '?view=tmdb#browse-title');
+    const { unmount } = render(<App tmdbUrl="https://worker.example/api/movies" />);
+    expect(screen.getByRole('button', { name: 'Explore TMDB' })).toHaveAttribute('aria-pressed', 'true');
+    expect(await screen.findByText('No matching films')).toBeInTheDocument();
+    expect(window.location.search).toBe('?view=tmdb');
+    expect(window.location.hash).toBe('#browse-title');
+    unmount();
+    render(<App tmdbUrl="invalid" />);
+    expect(screen.getByRole('heading', { name: 'Find a film' })).toBeInTheDocument();
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+  } finally {
+    global.fetch = fetchBefore;
+    window.history.replaceState(null, '', urlBefore);
+  }
+});
+
+test('moves focus to the nearest remaining saved-film control, then Explore TMDB', () => {
+  window.localStorage.setItem('movieflix.tmdb-likes.v1', JSON.stringify([
+    { id: 1, title: 'One', year: null },
+    { id: 2, title: 'Two', year: null },
+    { id: 3, title: 'Three', year: null },
+  ]));
+  render(<App tmdbUrl="https://worker.example/api/movies" />);
+  const one = screen.getByRole('button', { name: 'Remove TMDB like for One' });
+  const two = screen.getByRole('button', { name: 'Remove TMDB like for Two' });
+  const three = screen.getByRole('button', { name: 'Remove TMDB like for Three' });
+  two.focus();
+  fireEvent.click(two);
+  expect(three).toHaveFocus();
+  fireEvent.click(three);
+  expect(one).toHaveFocus();
+  fireEvent.click(one);
+  expect(screen.getByRole('button', { name: 'Explore TMDB' })).toHaveFocus();
+});

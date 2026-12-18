@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import './App.scss';
 import { genres } from './apiServices/genreList';
 import { sampleMovies, sampleYears } from './apiServices/movieList';
@@ -12,7 +12,6 @@ import { Movies } from './Movies';
 import { TabPanel } from './components/TabPanel';
 
 function App({ tmdbUrl = process.env.REACT_APP_TMDB_PROXY_URL }: { tmdbUrl?: string } = {}) {
-  const [source, setSource] = useState<'offline' | 'online'>('offline');
   let endpoint: string | undefined;
   if (tmdbUrl) {
     try {
@@ -20,6 +19,12 @@ function App({ tmdbUrl = process.env.REACT_APP_TMDB_PROXY_URL }: { tmdbUrl?: str
       if (url.protocol === 'https:' || (process.env.NODE_ENV !== 'production' && url.protocol === 'http:' && url.hostname === 'localhost')) endpoint = url.href;
     } catch { /* Invalid deployment configuration leaves the curated collection available. */ }
   }
+  const [source, setSource] = useState<'offline' | 'online'>(() =>
+    endpoint && new URLSearchParams(window.location.search).get('view') === 'tmdb' ? 'online' : 'offline');
+  const savedButtons = useRef(new Map<number, HTMLButtonElement>());
+  const exploreButton = useRef<HTMLButtonElement>(null);
+  const picksLink = useRef<HTMLAnchorElement>(null);
+  const pendingFocus = useRef<{ id?: number } | null>(null);
   const [selectedGenres, setSelectedGenres] = useState<number[]>([]);
   const [query, setQuery] = useState('');
   const [year, setYear] = useState('');
@@ -27,6 +32,19 @@ function App({ tmdbUrl = process.env.REACT_APP_TMDB_PROXY_URL }: { tmdbUrl?: str
   const [tmdbLikes, setTmdbLikes] = useState(loadTmdbLikes);
   useEffect(() => saveLikes(likes), [likes]);
   useEffect(() => saveTmdbLikes(tmdbLikes), [tmdbLikes]);
+
+  useLayoutEffect(() => {
+    const target = pendingFocus.current;
+    if (!target) return;
+    pendingFocus.current = null;
+    const button = target.id === undefined ? null : savedButtons.current.get(target.id);
+    (button ?? exploreButton.current ?? picksLink.current)?.focus();
+  }, [tmdbLikes]);
+
+  function removeSavedTmdbLike(film: TmdbLike, index: number) {
+    pendingFocus.current = { id: (tmdbLikes[index + 1] ?? tmdbLikes[index - 1])?.id };
+    toggleTmdbLike(film);
+  }
 
   function toggleTmdbLike(movie: TmdbLike) {
     const { id, title, year } = movie;
@@ -70,7 +88,7 @@ function App({ tmdbUrl = process.env.REACT_APP_TMDB_PROXY_URL }: { tmdbUrl?: str
           <p className="eyebrow">DEMO CATALOGUE <span aria-hidden="true">/</span> VOL. 01</p>
           <h1 aria-label="MovieFlix">Movie<span>Flix</span></h1>
           <p>{sampleMovies.length} films from {sampleYears[sampleYears.length - 1]}–{sampleYears[0]}, spanning Indian and international cinema. Browse by title, release year or genre.</p>
-          <a className="hero-picks-link" href="#for-you">Find your next film ↓</a>
+          <a ref={picksLink} className="hero-picks-link" href="#for-you">Find your next film ↓</a>
         </div>
         <div className="film-ticket" aria-hidden="true">
           <span>ADMIT ONE</span><strong>{sampleMovies.length}</strong><span>THE SAMPLE COLLECTION</span>
@@ -110,8 +128,8 @@ function App({ tmdbUrl = process.env.REACT_APP_TMDB_PROXY_URL }: { tmdbUrl?: str
         <h2 id="liked-tmdb-title">Liked TMDB films</h2>
         <p className="picks-privacy">Saved in this browser. Curated likes still drive your For you picks.</p>
         <ul className="liked-films" aria-label="Liked TMDB films">
-          {tmdbLikes.map(film => <li key={film.id}>
-            <button className="tab" type="button" aria-label={`Remove TMDB like for ${film.title}${film.year ? ` (${film.year})` : ''}`} onClick={() => toggleTmdbLike(film)}>
+          {tmdbLikes.map((film, index) => <li key={film.id}>
+            <button className="tab" type="button" aria-label={`Remove TMDB like for ${film.title}${film.year ? ` (${film.year})` : ''}`} ref={button => { if (button) savedButtons.current.set(film.id, button); else savedButtons.current.delete(film.id); }} onClick={() => removeSavedTmdbLike(film, index)}>
               {film.title}{film.year ? ` (${film.year})` : ''} <span aria-hidden="true">×</span>
             </button>
           </li>)}
@@ -119,7 +137,7 @@ function App({ tmdbUrl = process.env.REACT_APP_TMDB_PROXY_URL }: { tmdbUrl?: str
       </section>}
       {endpoint && <div className="catalogue-switch" role="group" aria-label="Catalogue source">
         <button className={source === 'offline' ? 'tab selected-tab' : 'tab'} type="button" aria-pressed={source === 'offline'} onClick={() => setSource('offline')}>Curated collection</button>
-        <button className={source === 'online' ? 'tab selected-tab' : 'tab'} type="button" aria-pressed={source === 'online'} onClick={() => setSource('online')}>Explore TMDB</button>
+        <button ref={exploreButton} className={source === 'online' ? 'tab selected-tab' : 'tab'} type="button" aria-pressed={source === 'online'} onClick={() => setSource('online')}>Explore TMDB</button>
       </div>}
       {source === 'online' && endpoint ? <TmdbBrowse endpoint={endpoint} onOffline={() => setSource('offline')} likedIds={tmdbLikes.map(film => film.id)} toggleLike={toggleTmdbLike} /> : <>
       <section className="browse-controls" aria-labelledby="browse-title">

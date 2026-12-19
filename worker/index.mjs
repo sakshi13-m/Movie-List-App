@@ -106,8 +106,7 @@ async function watchProviders(movieId, env, upstream, json) {
     if (typeof india?.link === 'string') {
       try {
         const target = new URL(india.link);
-        const titlePath = new RegExp('^/movie/' + movieId + '(?:-[^/]+)?/watch/? { fetch: (request, env) => handle(request, env) };
-);
+        const titlePath = new RegExp('^/movie/' + movieId + '(?:-[^/]+)?/watch/?$');
         if (target.origin === 'https://www.themoviedb.org' && !target.username && !target.password
             && titlePath.test(target.pathname)) link = target.href;
       } catch { /* No external link for malformed provider records. */ }

@@ -41,7 +41,7 @@ function ProviderOptions({ endpoint, film }: { endpoint: string; film: TmdbLike 
     <p className="eyebrow">AVAILABILITY IN INDIA</p>
     {availabilityMode === 'checking' && <p role="status">Checking availability…</p>}
     {availabilityMode === 'external' && <p>See which services stream, rent, or sell this title.</p>}
-    {availabilityMode === 'error' && <p role="status">In-app availability couldn’t load. Check JustWatch for this title.</p>}
+    {availabilityMode === 'error' && <p role="status">Check JustWatch for current streaming, rental, and purchase options.</p>}
     {data && (groups.length ? (
       <dl className="provider-groups">
         {groups.map(([key, label]) => <React.Fragment key={key}>

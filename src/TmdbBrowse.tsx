@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { genres } from './apiServices/genreList';
 import type { TmdbLike } from './tmdbLikes';
 import { onlineYears, YearField } from './components/YearField';
@@ -10,12 +10,43 @@ type Result = { movies: Movie[]; page: number; pages: number };
 type Filters = { query: string; year: string; genre: string; language: string; minRating: string; page: number };
 const initial: Filters = { query: '', year: '', genre: '', language: '', minRating: '', page: 1 };
 
+const shortcuts: { label: string; hint: string; filters: Partial<Filters> }[] = [
+  { label: '8+ Thrillers', hint: 'Thriller · TMDB 8+', filters: { genre: '53', minRating: '8' } },
+  { label: 'Hindi Cinema', hint: 'Original language · Hindi', filters: { language: 'hi' } },
+  { label: 'Korean Cinema', hint: 'Original language · Korean', filters: { language: 'ko' } },
+  { label: 'Comedy Night', hint: 'Genre · Comedy', filters: { genre: '35' } },
+];
+
+const discoveryKeys = ['query', 'year', 'genre', 'language', 'minRating'] as const;
+
+function summarize(filters: Filters): string[] {
+  return [
+    filters.query && `“${filters.query}”`,
+    filters.year,
+    genres.find(g => String(g.id) === filters.genre)?.name ?? '',
+    languages.find(([code]) => code === filters.language)?.[1] ?? '',
+    filters.minRating && `TMDB ${filters.minRating}+`,
+  ].filter(Boolean);
+}
+
 export function TmdbBrowse({ endpoint, likedIds, toggleLike }: { endpoint: string; likedIds: number[]; toggleLike: (movie: TmdbLike) => void }) {
   const [draft, setDraft] = useState(initial);
   const [filters, setFilters] = useState(initial);
   const [result, setResult] = useState<Result | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const resultHeading = useRef<HTMLHeadingElement>(null);
   const searching = !!draft.query.trim();
+  const activeFilters = summarize(filters);
+
+  function clearFilters() {
+    setDraft(initial);
+    setFilters({ ...initial });
+  }
+
+  function goToPage(page: number) {
+    resultHeading.current?.focus();
+    setFilters(current => ({ ...current, page }));
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -41,9 +72,25 @@ export function TmdbBrowse({ endpoint, likedIds, toggleLike }: { endpoint: strin
   return (
     <>
       <section className="browse-controls" aria-labelledby="browse-title">
-        <p className="eyebrow">ONLINE CATALOGUE</p>
-        <h2 id="browse-title" tabIndex={-1}>Find a film on TMDB</h2>
-        {likedIds.length > 0 && <a className="hero-picks-link" href="#liked-tmdb">Liked TMDB films ({likedIds.length})</a>}
+        <div className="discovery-heading">
+          <div>
+            <p className="eyebrow">LIVE FROM TMDB</p>
+            <h2 id="browse-title" tabIndex={-1}>Find a movie for tonight</h2>
+          </div>
+          {likedIds.length > 0 && <a className="hero-picks-link" href="#liked-tmdb">Liked TMDB films ({likedIds.length})</a>}
+        </div>
+        <div className="quick-picks" role="group" aria-label="Quick picks">
+          {shortcuts.map(({ label, hint, filters: preset }) => {
+            const next = { ...initial, ...preset };
+            const selected = discoveryKeys.every(key => next[key] === filters[key]);
+            return (
+              <button key={label} className="quick-pick" type="button" aria-pressed={selected}
+                onClick={() => { setDraft(next); setFilters(next); }}>
+                <strong>{label}</strong><span>{hint}</span>
+              </button>
+            );
+          })}
+        </div>
         <form onSubmit={event => { event.preventDefault(); apply(); }}>
           <div className="tmdb-fields">
             <div className="movie-field"><label htmlFor="tmdb-search">Search by title</label>
@@ -79,26 +126,53 @@ export function TmdbBrowse({ endpoint, likedIds, toggleLike }: { endpoint: strin
           {!searching && draft.minRating && <p className="tmdb-hint">Rated results need at least 50 TMDB votes.</p>}
           <div className="tmdb-actions">
             <button type="submit" className="tab selected-tab">Apply filters</button>
-            <button type="button" className="tab" onClick={() => { setDraft(initial); setFilters({ ...initial }); }}>Clear filters</button>
+            <button type="button" className="tab" onClick={clearFilters}>Clear filters</button>
           </div>
         </form>
       </section>
-      <section className="tmdb-results" aria-label="TMDB results" aria-busy={status === 'loading'}>
-        {status === 'loading' && <p role="status">Loading movies…</p>}
+      <div className="movie-results-heading">
+        <div>
+          <p className="eyebrow">MOVIE PICKS</p>
+          <h2 id="movie-results-title" tabIndex={-1} ref={resultHeading}>{activeFilters.length ? 'Your results' : 'Popular movies'}</h2>
+        </div>
+        <p role="status" className="movie-result-status">
+          {status === 'loading' ? 'Loading movies…' : status === 'error' ? 'Couldn’t load results.' :
+            result?.movies.length ? `Page ${result.page} of ${result.pages}` : 'No matching films'}
+        </p>
+      </div>
+      {activeFilters.length > 0 && (
+        <ul className="active-movie-filters" aria-label="Applied filters">
+          {activeFilters.map((label, index) => <li key={index}>{label}</li>)}
+        </ul>
+      )}
+      <section className="tmdb-results" aria-labelledby="movie-results-title" aria-busy={status === 'loading'}>
         {status === 'error' && <div className="no-results"><h2>TMDB couldn’t load</h2>
           <p>Try again to reconnect. Your liked films are still saved in this browser.</p><div className="tmdb-actions">
-            <button className="tab" type="button" onClick={() => setFilters({ ...filters })}>Try again</button>
+            <button className="tab" type="button" onClick={() => { resultHeading.current?.focus(); setFilters({ ...filters }); }}>Try again</button>
           </div></div>}
         {status === 'ready' && result && (
           <>
-            <p role="status">{result.movies.length ? `Page ${result.page} of ${result.pages}` : 'No matching films'}</p>
+            {result.movies.length === 0 && <div className="no-results">
+              <h3>Try a broader search</h3>
+              <p>Try a different title or clear your filters to see more movies.</p>
+              {activeFilters.length > 0 && (
+                <button className="tab" type="button" onClick={() => { resultHeading.current?.focus(); clearFilters(); }}>
+                  Show popular movies
+                </button>
+              )}
+            </div>}
             <div className="film-grid">{result.movies.map(movie => (
               <article className="sample-movie-card tmdb-card" key={movie.id}>
-                {movie.poster && <img className="tmdb-poster" alt="" loading="lazy" decoding="async" width="342" height="513" src={movie.poster} />}
+                {movie.poster
+                  ? <img className="tmdb-poster" alt="" loading="lazy" decoding="async" width="342" height="513" src={movie.poster} />
+                  : <div className="tmdb-poster poster-placeholder" aria-hidden="true">POSTER UNAVAILABLE</div>}
                 <span className="sample-movie-genres">{[movie.year, movie.language.toUpperCase(), ...genres.filter(g => movie.genreIds.includes(g.id)).map(g => g.name)].filter(Boolean).join(' · ')}</span>
                 <h3>{movie.title}</h3>
                 {typeof movie.rating === 'number' && <p className="tmdb-rating">TMDB {movie.rating.toFixed(1)}/10 · {movie.votes.toLocaleString()} {movie.votes === 1 ? 'vote' : 'votes'}</p>}
-                <p>{movie.overview || 'No synopsis available.'}</p>
+                {movie.overview && <details className="movie-synopsis">
+                  <summary>Synopsis<span className="visually-hidden"> for {movie.title}</span></summary>
+                  <p>{movie.overview}</p>
+                </details>}
                 <button className={likedIds.includes(movie.id) ? 'tab selected-tab like-button' : 'tab like-button'} type="button"
                   aria-label={`Like ${movie.title}${movie.year ? ` (${movie.year})` : ''}`} aria-pressed={likedIds.includes(movie.id)}
                   onClick={() => toggleLike(movie)}>
@@ -106,9 +180,9 @@ export function TmdbBrowse({ endpoint, likedIds, toggleLike }: { endpoint: strin
                 </button>
               </article>
             ))}</div>
-            {result.pages > 1 && <nav className="tmdb-actions" aria-label="Movie results pages">
-              <button type="button" className="tab" disabled={result.page <= 1} onClick={() => setFilters({ ...filters, page: result.page - 1 })}>Previous page</button>
-              <button type="button" className="tab" disabled={result.page >= result.pages} onClick={() => setFilters({ ...filters, page: result.page + 1 })}>Next page</button>
+            {result.movies.length > 0 && result.pages > 1 && <nav className="tmdb-actions" aria-label="Movie results pages">
+              <button type="button" className="tab" disabled={result.page <= 1} onClick={() => goToPage(result.page - 1)}>Previous page</button>
+              <button type="button" className="tab" disabled={result.page >= result.pages} onClick={() => goToPage(result.page + 1)}>Next page</button>
             </nav>}
           </>
         )}

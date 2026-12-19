@@ -62,3 +62,37 @@ body { background: #100e19; color: #fcf7ff; }
 @media (max-width: 27rem) { .movie-fields, .tmdb-fields { grid-template-columns: minmax(0,1fr); } }
 @media (forced-colors: active) { .select-wrap select { appearance: auto; } .select-wrap::after { display: none; } }
 .sample-movie-card .tmdb-rating { color: #ffcca9; font-size: .85rem; font-weight: 750; margin: 0 0 .55rem; }
+
+.discovery-heading, .movie-results-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: .55rem 1.2rem; }
+.discovery-heading h2, .movie-results-heading h2 { margin: .3rem 0 0; font-size: clamp(1.4rem, 4vw, 2rem); }
+.discovery-heading .hero-picks-link { margin: 0; }
+.quick-picks { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: .55rem; margin: 1.05rem 0; }
+.quick-pick { display: grid; align-content: center; gap: .25rem; min-height: 4.25rem; padding: .65rem .8rem; border: 1px solid #827291; border-radius: .7rem; background: #2c243c; color: #fcf7ff; text-align: start; cursor: pointer; }
+.quick-pick span { color: #e5d3ed; font-size: .8rem; }
+.quick-pick:hover { border-color: #ffcca9; background: #473557; }
+.quick-pick[aria-pressed='true'] { background: #ffcca9; color: #2b2039; border-color: #ffcca9; }
+.quick-pick[aria-pressed='true'] span { color: inherit; }
+.movie-results-heading { margin: 1.5rem 0 .75rem; }
+.movie-result-status { margin: 0; color: #e5d3ed; font-size: .88rem; }
+.active-movie-filters { display: flex; flex-wrap: wrap; gap: .4rem; list-style: none; padding: 0; margin: 0 0 .8rem; }
+.active-movie-filters li { max-width: 100%; overflow-wrap: anywhere; padding: .25rem .55rem; border: 1px solid #827291; border-radius: 1rem; color: #f0ddec; font-size: .82rem; }
+.poster-placeholder { display: grid; place-items: center; padding: .8rem; background: #20172d; border: 1px solid #69567f; color: #e5d3ed; font-size: .7rem; letter-spacing: .1em; text-align: center; }
+.movie-synopsis summary { display: list-item; width: fit-content; padding-block: .6rem; color: #ffcca9; cursor: pointer; }
+.movie-synopsis p { overflow-wrap: anywhere; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+@media (max-width: 37rem) { .quick-picks { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+@media (forced-colors: active) { .quick-pick[aria-pressed='true'] { border-color: Highlight; outline: 1px solid Highlight; } }
+.browse-controls .tmdb-fields { width: min(100%, 42rem); }
+@media (max-width: 27rem) { .quick-pick { padding-inline: .6rem; } }
+@media (max-width: 37rem) {
+  .tmdb-results .film-grid { grid-template-columns: 1fr; }
+  .tmdb-results .tmdb-card {
+    display: grid; grid-template-columns: clamp(4rem, 22vw, 6rem) minmax(0, 1fr);
+    column-gap: .8rem; align-content: start; padding: .8rem;
+  }
+  .tmdb-card > :not(.tmdb-poster) { grid-column: 2; }
+  .tmdb-card > .tmdb-poster { grid-column: 1; grid-row: 1 / span 5; align-self: start; margin: 0; }
+  .tmdb-card .poster-placeholder { font-size: .55rem; overflow-wrap: anywhere; text-align: center; }
+  .tmdb-card h3 { overflow-wrap: anywhere; }
+  .tmdb-card .like-button { justify-self: start; margin-top: .3rem; }
+}

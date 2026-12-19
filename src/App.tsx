@@ -45,7 +45,7 @@ function App({ tmdbUrl = process.env.REACT_APP_TMDB_PROXY_URL }: { tmdbUrl?: str
         <div className="hero-copy">
           <p className="eyebrow">MOVIE DISCOVERY <span aria-hidden="true">/</span> POWERED BY TMDB</p>
           <h1 aria-label="MovieFlix">Movie<span>Flix</span></h1>
-          <p>Find your next film. Browse live movies by genre, release year, language or TMDB rating, or search for a title.</p>
+          <p>Start with what you’re in the mood for, or search for a title you already have in mind.</p>
           <a ref={browseLink} className="hero-picks-link" href="#browse-title">Browse movies ↓</a>
         </div>
         <div className="film-ticket" aria-hidden="true">

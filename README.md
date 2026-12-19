@@ -4,6 +4,8 @@
 
 MovieFlix is a React, TypeScript, and SCSS movie discovery app. Browse the live TMDB catalogue by genre, release year, original language, and minimum TMDB rating, or search by title and release year. MovieFlix does not stream films.
 
+Start with one-tap quick picks like 8+ Thrillers and Korean Cinema, or apply your own filters. Movie cards keep synopses collapsed until you want to read them.
+
 Likes stay in the current browser without an account. The app uses only live TMDB for discovery; the former curated collection and its separate suggestions are no longer displayed.
 
 ## Run locally

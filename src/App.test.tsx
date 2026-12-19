@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import App from './App';
 import { TMDB_LIKES_KEY } from './tmdbLikes';
 
@@ -63,6 +63,7 @@ test('paginates live results while keeping the applied filters', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Next page' }));
   expect(await screen.findByRole('heading', { name: 'Second page film' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Your results' })).toHaveFocus();
   expect(global.fetch).toHaveBeenLastCalledWith(endpoint + '?language=en&page=2', expect.any(Object));
 });
 
@@ -160,4 +161,52 @@ test('keeps existing TMDB likes visible when the endpoint is not configured', ()
   expect(screen.getByRole('heading', { name: 'Movie catalogue unavailable' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Remove TMDB like for Saved film (2014)' })).toBeInTheDocument();
   expect(global.fetch).not.toHaveBeenCalled();
+});
+
+test('applies a quick pick immediately and keeps the form and results in sync', async () => {
+  render(<App tmdbUrl={endpoint} />);
+  await screen.findByRole('heading', { name: film.title });
+  const group = screen.getByRole('group', { name: 'Quick picks' });
+  const thriller = within(group).getByRole('button', { name: /8\+ Thrillers/ });
+  const search = screen.getByRole('searchbox', { name: 'Search by title' });
+  fireEvent.change(search, { target: { value: 'old search' } });
+  fireEvent.click(thriller);
+  await screen.findByRole('heading', { name: film.title });
+  expect(global.fetch).toHaveBeenLastCalledWith(endpoint + '?genre=53&minRating=8&page=1', expect.any(Object));
+  expect(thriller).toHaveAttribute('aria-pressed', 'true');
+  expect(search).toHaveValue('');
+  expect(screen.getByRole('combobox', { name: 'Genre' })).toHaveValue('53');
+  expect(screen.getByRole('combobox', { name: 'Minimum TMDB rating' })).toHaveValue('8');
+  expect(screen.getByRole('list', { name: 'Applied filters' })).toHaveTextContent('Thriller');
+  expect(screen.getByRole('list', { name: 'Applied filters' })).toHaveTextContent('TMDB 8+');
+  const korean = within(group).getByRole('button', { name: /Korean Cinema/ });
+  fireEvent.click(korean);
+  await screen.findByRole('heading', { name: film.title });
+  expect(global.fetch).toHaveBeenLastCalledWith(endpoint + '?language=ko&page=1', expect.any(Object));
+  expect(thriller).toHaveAttribute('aria-pressed', 'false');
+  expect(korean).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('combobox', { name: 'Minimum TMDB rating' })).toHaveValue('');
+});
+
+test('lets viewers return to popular movies from an empty filtered result', async () => {
+  (global.fetch as jest.Mock).mockResolvedValueOnce(success()).mockResolvedValueOnce(success([]));
+  render(<App tmdbUrl={endpoint} />);
+  await screen.findByRole('heading', { name: film.title });
+  fireEvent.click(screen.getByRole('button', { name: /Hindi Cinema/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Show popular movies' }));
+  await screen.findByRole('heading', { name: film.title });
+  expect(screen.getByRole('heading', { name: 'Popular movies' })).toHaveFocus();
+  expect(screen.queryByRole('list', { name: 'Applied filters' })).not.toBeInTheDocument();
+});
+
+test('puts long descriptions behind a native disclosure without hiding favorites', async () => {
+  render(<App tmdbUrl={endpoint} />);
+  await screen.findByRole('heading', { name: film.title });
+  const card = screen.getByRole('article');
+  const summary = within(card).getByText('Synopsis', { selector: 'summary' });
+  const disclosure = summary.closest('details');
+  expect(disclosure).not.toHaveAttribute('open');
+  fireEvent.click(summary);
+  expect(disclosure).toHaveAttribute('open');
+  expect(within(card).getByRole('button', { name: 'Like TMDB test film (2014)' })).toBeVisible();
 });

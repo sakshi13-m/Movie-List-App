@@ -1,104 +1,69 @@
 import React from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import App from './App';
-import { LIKES_KEY } from './recommendations';
+import { TMDB_LIKES_KEY } from './tmdbLikes';
 
-beforeEach(() => window.localStorage.clear());
+const endpoint = 'https://worker.example/api/movies';
+const film = { id: 12, title: 'TMDB test film', year: 2014, overview: 'Synopsis', poster: null, genreIds: [53], language: 'en', rating: 8.2, votes: 94 };
+const success = (movies = [film], page = 1, pages = 1) => ({
+  ok: true, json: async () => ({ movies, page, pages }),
+});
 
-test('shows a labeled demo and movies grouped by year', () => {
-  render(<App />);
+const originalFetch = global.fetch;
+beforeEach(() => {
+  window.localStorage.clear();
+  global.fetch = jest.fn().mockResolvedValue(success());
+});
+afterEach(() => { global.fetch = originalFetch; });
+
+test('opens live TMDB on the homepage without a catalogue picker', async () => {
+  render(<App tmdbUrl={endpoint} />);
   expect(screen.getByRole('heading', { name: 'MovieFlix' })).toBeInTheDocument();
-  expect(screen.getByText(/demo catalogue/i)).toBeInTheDocument();
-  expect(screen.getByRole('heading', { name: '2012' })).toBeInTheDocument();
-  expect(screen.getByRole('heading', { name: '2014' })).toBeInTheDocument();
-  expect(screen.getByRole('heading', { name: 'Interstellar' })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: film.title })).toBeInTheDocument();
+  expect(screen.queryByRole('group', { name: 'Catalogue source' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('region', { name: 'For you' })).not.toBeInTheDocument();
+  expect(global.fetch).toHaveBeenCalledWith(endpoint + '?page=1', expect.objectContaining({ credentials: 'omit' }));
 });
 
-test('filters by genre and resets to all titles', () => {
-  render(<App />);
-  const animation = screen.getByRole('button', { name: 'Animation' });
-  fireEvent.click(animation);
-  expect(animation).toHaveAttribute('aria-pressed', 'true');
-  expect(screen.getByRole('heading', { name: 'Brave' })).toBeInTheDocument();
-  expect(screen.queryByRole('heading', { name: 'Interstellar' })).not.toBeInTheDocument();
-
-  fireEvent.click(screen.getByRole('button', { name: 'All' }));
-  expect(screen.getByRole('heading', { name: 'Interstellar' })).toBeInTheDocument();
-});
-
-test('combines a case-insensitive title search with genre filters and clears both', () => {
-  render(<App />);
+test('combines title search with release year and can clear both', async () => {
+  render(<App tmdbUrl={endpoint} />);
+  await screen.findByRole('heading', { name: film.title });
   const search = screen.getByRole('searchbox', { name: 'Search by title' });
-  fireEvent.change(search, { target: { value: '  interstellar  ' } });
-  expect(screen.getByRole('status')).toHaveTextContent('1 of 60 titles');
-  expect(screen.getByRole('heading', { name: 'Interstellar' })).toBeInTheDocument();
-
-  fireEvent.click(screen.getByRole('button', { name: 'Animation' }));
-  expect(screen.getByRole('heading', { name: 'No matching films' })).toBeInTheDocument();
-  expect(screen.getByRole('status')).toHaveTextContent('0 of 60 titles');
-
-  fireEvent.click(screen.getByRole('button', { name: 'Clear search and filters' }));
-  expect(search).toHaveValue('');
-  expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true');
-  expect(screen.getByRole('status')).toHaveTextContent('60 of 60 titles');
-});
-
-test('filters by year and keeps the search and clear controls in sync', () => {
-  render(<App />);
   const year = screen.getByRole('combobox', { name: 'Release year' });
-  fireEvent.change(year, { target: { value: '2024' } });
-  expect(screen.getByRole('heading', { name: 'Laapataa Ladies' })).toBeInTheDocument();
-  expect(screen.queryByRole('heading', { name: 'Interstellar' })).not.toBeInTheDocument();
-  expect(screen.getByRole('status')).toHaveTextContent('2 of 60 titles');
-  fireEvent.click(screen.getByRole('button', { name: 'Clear search and filters' }));
+  fireEvent.change(search, { target: { value: '  interstellar  ' } });
+  fireEvent.change(year, { target: { value: '2014' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+  await screen.findByRole('heading', { name: film.title });
+  expect(global.fetch).toHaveBeenLastCalledWith(endpoint + '?query=interstellar&year=2014&page=1', expect.any(Object));
+  fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+  await screen.findByRole('heading', { name: film.title });
+  expect(search).toHaveValue('');
   expect(year).toHaveValue('');
-  expect(screen.getByRole('status')).toHaveTextContent('60 of 60 titles');
+  expect(global.fetch).toHaveBeenLastCalledWith(endpoint + '?page=1', expect.any(Object));
 });
 
-test('creates explained genre picks, remembers likes, and clears them', () => {
-  const { unmount } = render(<App />);
-  const panel = screen.getByRole('region', { name: 'For you' });
-  expect(within(panel).getByText(/like your first film/i)).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Like Interstellar' }));
-  const picks = within(panel).getAllByRole('article');
-  expect(picks).toHaveLength(3);
-  expect(within(picks[0]).getByText(/because you liked Interstellar/i)).toBeInTheDocument();
-  expect(within(panel).queryByRole('heading', { name: 'Interstellar' })).not.toBeInTheDocument();
-  expect(window.localStorage.getItem(LIKES_KEY)).toContain('2014:Interstellar');
-  unmount();
-  render(<App />);
-  expect(screen.getByRole('button', { name: 'Like Interstellar' })).toHaveAttribute('aria-pressed', 'true');
-  fireEvent.click(screen.getByRole('button', { name: 'Reset likes' }));
-  expect(screen.getByText(/like your first film/i)).toBeInTheDocument();
-  expect(window.localStorage.getItem(LIKES_KEY)).toBeNull();
+test('shows a retry instead of switching catalogues when TMDB is down', async () => {
+  (global.fetch as jest.Mock).mockRejectedValueOnce(new Error('offline'));
+  render(<App tmdbUrl={endpoint} />);
+  expect(await screen.findByRole('heading', { name: 'TMDB couldn’t load' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Browse offline' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  expect(await screen.findByRole('heading', { name: film.title })).toBeInTheDocument();
+  expect(global.fetch).toHaveBeenCalledTimes(2);
 });
 
-test('ignores malformed stored preferences', () => {
-  window.localStorage.setItem(LIKES_KEY, '{broken');
-  render(<App />);
-  expect(screen.getByText(/like your first film/i)).toBeInTheDocument();
-});
-
-test('TMDB mode sends the selected year and falls back if a request fails', async () => {
-  const previous = global.fetch;
-  const fixture = { movies: [{ id: 12, title: 'TMDB test film', year: 2014, overview: 'Synopsis', poster: null, genreIds: [], language: 'en' }], page: 1, pages: 1 };
-  const request = jest.fn()
-    .mockResolvedValueOnce({ ok: true, json: async () => fixture })
-    .mockResolvedValueOnce({ ok: true, json: async () => fixture })
-    .mockRejectedValueOnce(new Error('offline'));
-  global.fetch = request;
-  try {
-    render(<App tmdbUrl="https://worker.example/api/movies" />);
-    fireEvent.click(screen.getByRole('button', { name: 'Explore TMDB' }));
-    expect(await screen.findByRole('heading', { name: 'TMDB test film' })).toBeInTheDocument();
-    fireEvent.change(screen.getByRole('combobox', { name: 'Release year' }), { target: { value: '2014' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
-    expect(await screen.findByRole('heading', { name: 'TMDB test film' })).toBeInTheDocument();
-    expect(new URL(request.mock.calls[1][0]).searchParams.get('year')).toBe('2014');
-    fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Browse offline' }));
-    expect(screen.getByRole('heading', { name: 'Interstellar' })).toBeInTheDocument();
-  } finally { global.fetch = previous; }
+test('paginates live results while keeping the applied filters', async () => {
+  (global.fetch as jest.Mock)
+    .mockResolvedValueOnce(success())
+    .mockResolvedValueOnce(success([film], 1, 2))
+    .mockResolvedValueOnce(success([{ ...film, title: 'Second page film' }], 2, 2));
+  render(<App tmdbUrl={endpoint} />);
+  await screen.findByRole('heading', { name: film.title });
+  fireEvent.change(screen.getByRole('combobox', { name: 'Original language' }), { target: { value: 'en' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Next page' }));
+  expect(await screen.findByRole('heading', { name: 'Second page film' })).toBeInTheDocument();
+  expect(global.fetch).toHaveBeenLastCalledWith(endpoint + '?language=en&page=2', expect.any(Object));
 });
 
 test('combines the TMDB genre and rating filters and labels the score', async () => {
@@ -108,7 +73,6 @@ test('combines the TMDB genre and rating filters and labels the score', async ()
   global.fetch = request;
   try {
     render(<App tmdbUrl="https://worker.example/api/movies" />);
-    fireEvent.click(screen.getByRole('button', { name: 'Explore TMDB' }));
     expect(await screen.findByText('TMDB 8.2/10 · 94 votes')).toBeInTheDocument();
     fireEvent.change(screen.getByRole('combobox', { name: 'Genre' }), { target: { value: '53' } });
     fireEvent.change(screen.getByRole('combobox', { name: 'Minimum TMDB rating' }), { target: { value: '8' } });
@@ -120,7 +84,8 @@ test('combines the TMDB genre and rating filters and labels the score', async ()
   } finally { global.fetch = previous; }
 });
 
-test('keeps TMDB likes across searches and reloads, independent of curated likes', async () => {
+test('keeps TMDB likes across searches and reloads, without changing legacy storage', async () => {
+  window.localStorage.setItem('movieflix.likes.v1', JSON.stringify(['2014:Interstellar']));
   const previous = global.fetch;
   const movie = { id: 12, title: 'Interstellar', year: 2014, overview: '', poster: null, genreIds: [], language: 'en' };
   global.fetch = jest.fn()
@@ -129,8 +94,6 @@ test('keeps TMDB likes across searches and reloads, independent of curated likes
     .mockResolvedValueOnce({ ok: true, json: async () => ({ movies: [movie], page: 1, pages: 1 }) });
   try {
     const { unmount } = render(<App tmdbUrl="https://worker.example/api/movies" />);
-    fireEvent.click(screen.getByRole('button', { name: 'Like Interstellar' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Explore TMDB' }));
     const like = await screen.findByRole('button', { name: 'Like Interstellar (2014)' });
     expect(like).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(like);
@@ -144,29 +107,26 @@ test('keeps TMDB likes across searches and reloads, independent of curated likes
     unmount();
 
     render(<App tmdbUrl="https://worker.example/api/movies" />);
-    expect(screen.getByRole('button', { name: 'Like Interstellar' })).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(screen.getByRole('button', { name: 'Explore TMDB' }));
     expect(await screen.findByRole('button', { name: 'Like Interstellar (2014)' })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(screen.getByRole('button', remove));
     expect(screen.getByRole('button', { name: 'Like Interstellar (2014)' })).toHaveAttribute('aria-pressed', 'false');
-    expect(window.localStorage.getItem(LIKES_KEY)).toContain('2014:Interstellar');
+    expect(window.localStorage.getItem('movieflix.likes.v1')).toContain('2014:Interstellar');
   } finally { global.fetch = previous; }
 });
 
-test('a shared TMDB URL opens online only when the endpoint is valid', async () => {
+test('the old shared TMDB URL still works, and an invalid endpoint does not fetch', async () => {
   const fetchBefore = global.fetch;
   const urlBefore = window.location.href;
   global.fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ movies: [], page: 1, pages: 1 }) });
   try {
     window.history.replaceState(null, '', '?view=tmdb#browse-title');
     const { unmount } = render(<App tmdbUrl="https://worker.example/api/movies" />);
-    expect(screen.getByRole('button', { name: 'Explore TMDB' })).toHaveAttribute('aria-pressed', 'true');
     expect(await screen.findByText('No matching films')).toBeInTheDocument();
     expect(window.location.search).toBe('?view=tmdb');
     expect(window.location.hash).toBe('#browse-title');
     unmount();
     render(<App tmdbUrl="invalid" />);
-    expect(screen.getByRole('heading', { name: 'Find a film' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Movie catalogue unavailable' })).toBeInTheDocument();
     expect(global.fetch).toHaveBeenCalledTimes(1);
   } finally {
     global.fetch = fetchBefore;
@@ -174,13 +134,14 @@ test('a shared TMDB URL opens online only when the endpoint is valid', async () 
   }
 });
 
-test('moves focus to the nearest remaining saved-film control, then Explore TMDB', () => {
-  window.localStorage.setItem('movieflix.tmdb-likes.v1', JSON.stringify([
+test('moves focus to the nearest remaining saved-film control, then Browse movies', async () => {
+  window.localStorage.setItem(TMDB_LIKES_KEY, JSON.stringify([
     { id: 1, title: 'One', year: null },
     { id: 2, title: 'Two', year: null },
     { id: 3, title: 'Three', year: null },
   ]));
   render(<App tmdbUrl="https://worker.example/api/movies" />);
+  await screen.findByRole('heading', { name: film.title });
   const one = screen.getByRole('button', { name: 'Remove TMDB like for One' });
   const two = screen.getByRole('button', { name: 'Remove TMDB like for Two' });
   const three = screen.getByRole('button', { name: 'Remove TMDB like for Three' });
@@ -190,5 +151,13 @@ test('moves focus to the nearest remaining saved-film control, then Explore TMDB
   fireEvent.click(three);
   expect(one).toHaveFocus();
   fireEvent.click(one);
-  expect(screen.getByRole('button', { name: 'Explore TMDB' })).toHaveFocus();
+  expect(screen.getByRole('link', { name: /Browse movies/ })).toHaveFocus();
+});
+
+test('keeps existing TMDB likes visible when the endpoint is not configured', () => {
+  window.localStorage.setItem(TMDB_LIKES_KEY, JSON.stringify([{ id: 1, title: 'Saved film', year: 2014 }]));
+  render(<App tmdbUrl="" />);
+  expect(screen.getByRole('heading', { name: 'Movie catalogue unavailable' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Remove TMDB like for Saved film (2014)' })).toBeInTheDocument();
+  expect(global.fetch).not.toHaveBeenCalled();
 });

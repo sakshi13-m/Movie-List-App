@@ -10,7 +10,7 @@ type Result = { movies: Movie[]; page: number; pages: number };
 type Filters = { query: string; year: string; genre: string; language: string; minRating: string; page: number };
 const initial: Filters = { query: '', year: '', genre: '', language: '', minRating: '', page: 1 };
 
-export function TmdbBrowse({ endpoint, onOffline, likedIds, toggleLike }: { endpoint: string; onOffline: () => void; likedIds: number[]; toggleLike: (movie: TmdbLike) => void }) {
+export function TmdbBrowse({ endpoint, likedIds, toggleLike }: { endpoint: string; likedIds: number[]; toggleLike: (movie: TmdbLike) => void }) {
   const [draft, setDraft] = useState(initial);
   const [filters, setFilters] = useState(initial);
   const [result, setResult] = useState<Result | null>(null);
@@ -42,7 +42,7 @@ export function TmdbBrowse({ endpoint, onOffline, likedIds, toggleLike }: { endp
     <>
       <section className="browse-controls" aria-labelledby="browse-title">
         <p className="eyebrow">ONLINE CATALOGUE</p>
-        <h2 id="browse-title">Find a film on TMDB</h2>
+        <h2 id="browse-title" tabIndex={-1}>Find a film on TMDB</h2>
         {likedIds.length > 0 && <a className="hero-picks-link" href="#liked-tmdb">Liked TMDB films ({likedIds.length})</a>}
         <form onSubmit={event => { event.preventDefault(); apply(); }}>
           <div className="tmdb-fields">
@@ -86,9 +86,8 @@ export function TmdbBrowse({ endpoint, onOffline, likedIds, toggleLike }: { endp
       <section className="tmdb-results" aria-label="TMDB results" aria-busy={status === 'loading'}>
         {status === 'loading' && <p role="status">Loading movies…</p>}
         {status === 'error' && <div className="no-results"><h2>TMDB couldn’t load</h2>
-          <p>You can retry or browse the offline collection instead.</p><div className="tmdb-actions">
+          <p>Try again to reconnect. Your liked films are still saved in this browser.</p><div className="tmdb-actions">
             <button className="tab" type="button" onClick={() => setFilters({ ...filters })}>Try again</button>
-            <button className="tab" type="button" onClick={onOffline}>Browse offline</button>
           </div></div>}
         {status === 'ready' && result && (
           <>
@@ -114,10 +113,15 @@ export function TmdbBrowse({ endpoint, onOffline, likedIds, toggleLike }: { endp
           </>
         )}
       </section>
-      <footer className="movie-footer tmdb-credit" aria-label="TMDB credits">
-        <a href="https://www.themoviedb.org"><img src={logo} alt="TMDB" width="78" /></a>
-        <span>This product uses the TMDB API but is not endorsed or certified by TMDB.</span>
-      </footer>
     </>
+  );
+}
+
+export function TmdbCredit() {
+  return (
+    <footer className="movie-footer tmdb-credit" aria-label="TMDB credits">
+      <a href="https://www.themoviedb.org"><img src={logo} alt="TMDB" width="78" /></a>
+      <span>This product uses the TMDB API but is not endorsed or certified by TMDB.</span>
+    </footer>
   );
 }

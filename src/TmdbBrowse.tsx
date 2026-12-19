@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { genres } from './apiServices/genreList';
 import type { TmdbLike } from './tmdbLikes';
+import { WatchProviders } from './WatchProviders';
 import { onlineYears, YearField } from './components/YearField';
 
 const languages = [['hi','Hindi'], ['en','English'], ['ml','Malayalam'], ['ta','Tamil'], ['te','Telugu'], ['ko','Korean'], ['ja','Japanese'], ['fr','French']];
@@ -29,7 +30,7 @@ function summarize(filters: Filters): string[] {
   ].filter(Boolean);
 }
 
-export function TmdbBrowse({ endpoint, likedIds, toggleLike }: { endpoint: string; likedIds: number[]; toggleLike: (movie: TmdbLike) => void }) {
+export function TmdbBrowse({ endpoint, likedIds, toggleLike, watchlistIds, toggleWatchlist }: { endpoint: string; likedIds: number[]; toggleLike: (movie: TmdbLike) => void; watchlistIds: number[]; toggleWatchlist: (movie: TmdbLike) => void }) {
   const [draft, setDraft] = useState(initial);
   const [filters, setFilters] = useState(initial);
   const [result, setResult] = useState<Result | null>(null);
@@ -173,11 +174,19 @@ export function TmdbBrowse({ endpoint, likedIds, toggleLike }: { endpoint: strin
                   <summary>Synopsis<span className="visually-hidden"> for {movie.title}</span></summary>
                   <p>{movie.overview}</p>
                 </details>}
+                <div className="movie-card-actions">
                 <button className={likedIds.includes(movie.id) ? 'tab selected-tab like-button' : 'tab like-button'} type="button"
                   aria-label={`Like ${movie.title}${movie.year ? ` (${movie.year})` : ''}`} aria-pressed={likedIds.includes(movie.id)}
                   onClick={() => toggleLike(movie)}>
                   <span aria-hidden="true">{likedIds.includes(movie.id) ? '♥ Liked' : '♡ Like'}</span>
                 </button>
+                <button type="button" className={watchlistIds.includes(movie.id) ? 'tab selected-tab' : 'tab'}
+                  aria-label={`Watchlist for ${movie.title}${movie.year ? ` (${movie.year})` : ''}`}
+                  aria-pressed={watchlistIds.includes(movie.id)} onClick={() => toggleWatchlist(movie)}>
+                  {watchlistIds.includes(movie.id) ? '✓ On watchlist' : '+ Watchlist'}
+                </button>
+                </div>
+                <WatchProviders endpoint={endpoint} film={movie} />
               </article>
             ))}</div>
             {result.movies.length > 0 && result.pages > 1 && <nav className="tmdb-actions" aria-label="Movie results pages">

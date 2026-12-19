@@ -1,9 +1,11 @@
 export type TmdbLike = { id: number; title: string; year: number | null };
 export const TMDB_LIKES_KEY = 'movieflix.tmdb-likes.v1';
 
-export function loadTmdbLikes(): TmdbLike[] {
+export const WATCHLIST_KEY = 'movieflix.watchlist.v1';
+
+function loadMovies(key: string): TmdbLike[] {
   try {
-    const parsed: unknown = JSON.parse(window.localStorage.getItem(TMDB_LIKES_KEY) ?? '[]');
+    const parsed: unknown = JSON.parse(window.localStorage.getItem(key) ?? '[]');
     if (!Array.isArray(parsed)) return [];
     const films = new Map<number, TmdbLike>();
     for (const item of parsed) {
@@ -16,9 +18,14 @@ export function loadTmdbLikes(): TmdbLike[] {
   }
 }
 
-export function saveTmdbLikes(likes: TmdbLike[]): void {
+function saveMovies(key: string, movies: TmdbLike[]): void {
   try {
-    if (likes.length) window.localStorage.setItem(TMDB_LIKES_KEY, JSON.stringify(likes));
-    else window.localStorage.removeItem(TMDB_LIKES_KEY);
+    if (movies.length) window.localStorage.setItem(key, JSON.stringify(movies));
+    else window.localStorage.removeItem(key);
   } catch { /* Browsing still works if storage is unavailable. */ }
 }
+
+export const loadTmdbLikes = () => loadMovies(TMDB_LIKES_KEY);
+export const saveTmdbLikes = (likes: TmdbLike[]) => saveMovies(TMDB_LIKES_KEY, likes);
+export const loadWatchlist = () => loadMovies(WATCHLIST_KEY);
+export const saveWatchlist = (movies: TmdbLike[]) => saveMovies(WATCHLIST_KEY, movies);

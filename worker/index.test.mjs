@@ -65,3 +65,35 @@ test('filters the whole discover catalogue by genre, rating and vote count', asy
   assert.equal(result.page, 2);
   assert.equal((await handle(req('minRating=12'), env, () => assert.fail('unexpected upstream call'))).status, 400);
 });
+
+const providerRequest = (suffix = 'region=IN', from = origin) =>
+  new Request('https://worker.example/api/movies/157336/providers?' + suffix, { headers: { Origin: from } });
+
+test('watch provider route returns only India, grouped by purchase type', async () => {
+  const link = 'https://www.themoviedb.org/movie/157336-interstellar/watch?locale=IN';
+  const response = await handle(providerRequest(), env, async (url, init) => {
+    assert.equal(url, 'https://api.themoviedb.org/3/movie/157336/watch/providers');
+    assert.equal(init.redirect, 'manual');
+    return Response.json({ results: {
+      IN: { link, flatrate: [{ provider_name: 'One' }, { provider_name: ' One ' }], rent: [{ provider_name: 'Two' }], buy: [{ provider_name: 'Three' }] },
+      US: { flatrate: [{ provider_name: 'US only' }] },
+    } });
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { providers: { flatrate: ['One'], rent: ['Two'], buy: ['Three'] }, link });
+});
+
+test('watch provider route handles unlisted titles and drops unsafe links', async () => {
+  const missing = await handle(providerRequest(), env, async () => Response.json({ results: {} }));
+  assert.deepEqual(await missing.json(), { providers: {}, link: null });
+  const unsafe = await handle(providerRequest(), env, async () => Response.json({ results: { IN: { link: 'https://example.net/movie/157336/watch' } } }));
+  assert.deepEqual(await unsafe.json(), { providers: {}, link: null });
+});
+
+test('watch provider route validates region, origin and upstream responses', async () => {
+  const noUpstream = () => assert.fail('Invalid request must not reach TMDB');
+  assert.equal((await handle(providerRequest('region=US'), env, noUpstream)).status, 400);
+  assert.equal((await handle(providerRequest('region=IN&region=IN'), env, noUpstream)).status, 400);
+  assert.equal((await handle(providerRequest('region=IN', 'https://example.net'), env, noUpstream)).status, 403);
+  assert.equal((await handle(providerRequest(), env, async () => new Response(null, { status: 302 }))).status, 502);
+});

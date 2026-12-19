@@ -96,3 +96,18 @@ body { background: #100e19; color: #fcf7ff; }
   .tmdb-card h3 { overflow-wrap: anywhere; }
   .tmdb-card .like-button { justify-self: start; margin-top: .3rem; }
 }
+
+.hero-movie-links, .movie-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
+.movie-card-actions { gap: .4rem; margin-top: .6rem; }
+.sample-movie-card .movie-card-actions .like-button { margin-top: 0; }
+.movie-providers { margin-top: .55rem; min-width: 0; }
+.provider-panel { margin-top: .55rem; padding: .75rem; border: 1px solid #827291; border-radius: .65rem; background: #211a30; overflow-wrap: anywhere; }
+.provider-panel > a, .provider-panel > small { display: block; margin-top: .35rem; }
+.provider-panel a { color: #ffcca9; }
+.provider-groups { margin: .55rem 0; }
+.provider-groups dt { color: #ffcca9; font-size: .83rem; font-weight: 700; }
+.provider-groups dd { margin: 0 0 .4rem; }
+.watchlist-movies { margin: 0; padding: 0; list-style: none; display: grid; gap: .55rem; }
+.watchlist-movies > li { padding: .7rem; border: 1px solid #745b89; border-radius: .65rem; }
+.watchlist-film { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
+.watchlist-film h3 { margin: 0; overflow-wrap: anywhere; }

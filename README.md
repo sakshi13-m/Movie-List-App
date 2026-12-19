@@ -6,7 +6,7 @@ MovieFlix is a React, TypeScript, and SCSS movie discovery app. Browse the live 
 
 Start with one-tap quick picks like 8+ Thrillers and Korean Cinema, or apply your own filters. Movie cards keep synopses collapsed until you want to read them.
 
-Likes stay in the current browser without an account. The app uses only live TMDB for discovery; the former curated collection and its separate suggestions are no longer displayed.
+Likes and the separate Watchlist stay in the current browser without an account. **Where to watch** checks for Indian subscription, free, rental, and purchase options (availability by JustWatch via TMDB) and always includes an India JustWatch search link. In-app options require the latest Cloudflare Worker; until that is deployed, the JustWatch link still works. The app uses only live TMDB for discovery; the former curated collection and its separate suggestions are no longer displayed.
 
 ## Run locally
 

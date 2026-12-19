@@ -1,7 +1,7 @@
 import React from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import App from './App';
-import { TMDB_LIKES_KEY } from './tmdbLikes';
+import { TMDB_LIKES_KEY, WATCHLIST_KEY } from './tmdbLikes';
 
 const endpoint = 'https://worker.example/api/movies';
 const film = { id: 12, title: 'TMDB test film', year: 2014, overview: 'Synopsis', poster: null, genreIds: [53], language: 'en', rating: 8.2, votes: 94 };
@@ -209,4 +209,44 @@ test('puts long descriptions behind a native disclosure without hiding favorites
   fireEvent.click(summary);
   expect(disclosure).toHaveAttribute('open');
   expect(within(card).getByRole('button', { name: 'Like TMDB test film (2014)' })).toBeVisible();
+});
+
+test('persists a separate watchlist and restores focus when a saved movie is removed', async () => {
+  const { unmount } = render(<App tmdbUrl={endpoint} />);
+  const add = await screen.findByRole('button', { name: 'Watchlist for TMDB test film (2014)' });
+  fireEvent.click(add);
+  expect(add).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('button', { name: 'Like TMDB test film (2014)' })).toHaveAttribute('aria-pressed', 'false');
+  expect(window.localStorage.getItem(TMDB_LIKES_KEY)).toBeNull();
+  expect(window.localStorage.getItem(WATCHLIST_KEY)).toContain('TMDB test film');
+  unmount();
+  render(<App tmdbUrl={endpoint} />);
+  await screen.findByRole('button', { name: 'Watchlist for TMDB test film (2014)' });
+  expect(screen.getByRole('link', { name: 'Watchlist (1)' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Remove TMDB test film from watchlist' }));
+  expect(screen.getByRole('heading', { name: 'Your watchlist' })).toHaveFocus();
+  expect(window.localStorage.getItem(WATCHLIST_KEY)).toBeNull();
+});
+
+test('loads India provider groups only when a movie’s availability is opened', async () => {
+  const link = 'https://www.themoviedb.org/movie/12/watch?locale=IN';
+  (global.fetch as jest.Mock).mockResolvedValueOnce(success()).mockResolvedValueOnce({
+    ok: true, json: async () => ({ providers: { flatrate: ['Streaming service'], rent: ['Rental service'] }, link }),
+  });
+  render(<App tmdbUrl={endpoint} />);
+  const button = await screen.findByRole('button', { name: 'Where to watch TMDB test film' });
+  expect(global.fetch).toHaveBeenCalledTimes(1);
+  fireEvent.click(button);
+  expect(await screen.findByText('Streaming service')).toBeInTheDocument();
+  expect(screen.getByText('Rent')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'View provider links on TMDB' })).toHaveAttribute('href', link);
+  expect(global.fetch).toHaveBeenLastCalledWith(endpoint + '/12/providers?region=IN', expect.objectContaining({ credentials: 'omit' }));
+});
+
+test('still offers India JustWatch lookup without the deployed provider endpoint', async () => {
+  (global.fetch as jest.Mock).mockResolvedValueOnce(success()).mockResolvedValueOnce({ ok: false, status: 404 });
+  render(<App tmdbUrl={endpoint} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Where to watch TMDB test film' }));
+  expect(await screen.findByText('See which services stream, rent, or sell this title.')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Check on JustWatch' })).toHaveAttribute('href', 'https://www.justwatch.com/in/search?q=TMDB+test+film');
 });

@@ -3,7 +3,8 @@ const LANGUAGES = new Set(['hi', 'en', 'ml', 'ta', 'te', 'ko', 'ja', 'fr']);
 
 export async function handle(request, env, upstream = fetch) {
   const url = new URL(request.url);
-  if (url.pathname !== '/api/movies') return new Response('Not found', { status: 404 });
+  const providerRoute = url.pathname.match(/^\/api\/movies\/([1-9]\d{0,9})\/providers$/);
+  if (url.pathname !== '/api/movies' && !providerRoute) return new Response('Not found', { status: 404 });
   const origin = request.headers.get('Origin');
   const allowed = (env.ALLOWED_ORIGINS ?? '').split(',').map(value => value.trim());
   if (!origin || !allowed.includes(origin)) return new Response('Forbidden', { status: 403 });
@@ -13,6 +14,12 @@ export async function handle(request, env, upstream = fetch) {
   if (request.method !== 'GET') return json({ error: 'Method not allowed' }, 405);
 
   const input = url.searchParams;
+  if (providerRoute) {
+    if (input.get('region') !== 'IN' || Array.from(input.keys()).length !== 1
+        || Number(providerRoute[1]) > 2147483647) return json({ error: 'Invalid provider request' }, 400);
+    if (!env.TMDB_READ_TOKEN) return json({ error: 'Catalogue not configured' }, 503);
+    return watchProviders(providerRoute[1], env, upstream, json);
+  }
   const query = (input.get('query') ?? '').trim();
   const year = input.get('year') ?? '';
   const genre = input.get('genre') ?? '';
@@ -70,6 +77,44 @@ export async function handle(request, env, upstream = fetch) {
     return json({ movies, page: Number(page), pages: Math.min(500, Number(data.total_pages) || 0) });
   } catch {
     return json({ error: 'Movie data is temporarily unavailable' }, 502);
+  }
+}
+
+async function watchProviders(movieId, env, upstream, json) {
+  try {
+    const response = await upstream(`https://api.themoviedb.org/3/movie/${movieId}/watch/providers`, {
+      headers: { Authorization: `Bearer ${env.TMDB_READ_TOKEN}`, Accept: 'application/json' },
+      redirect: 'manual',
+      signal: AbortSignal.timeout(7000),
+    });
+    if (!response.ok) return json({ error: 'Availability is temporarily unavailable' }, response.status === 429 ? 429 : 502);
+    const data = await response.json();
+    if (!data?.results || typeof data.results !== 'object' || Array.isArray(data.results)) {
+      return json({ error: 'Unexpected availability data' }, 502);
+    }
+    const india = data.results.IN;
+    const providers = {};
+    for (const type of ['flatrate', 'free', 'ads', 'rent', 'buy']) {
+      const entries = india?.[type];
+      if (!Array.isArray(entries)) continue;
+      const names = entries.slice(0, 25)
+        .map(provider => typeof provider?.provider_name === 'string' ? provider.provider_name.trim().slice(0, 100) : '')
+        .filter(Boolean);
+      if (names.length) providers[type] = Array.from(new Set(names));
+    }
+    let link = null;
+    if (typeof india?.link === 'string') {
+      try {
+        const target = new URL(india.link);
+        const titlePath = new RegExp('^/movie/' + movieId + '(?:-[^/]+)?/watch/? { fetch: (request, env) => handle(request, env) };
+);
+        if (target.origin === 'https://www.themoviedb.org' && !target.username && !target.password
+            && titlePath.test(target.pathname)) link = target.href;
+      } catch { /* No external link for malformed provider records. */ }
+    }
+    return json({ providers, link });
+  } catch {
+    return json({ error: 'Availability is temporarily unavailable' }, 502);
   }
 }
 
